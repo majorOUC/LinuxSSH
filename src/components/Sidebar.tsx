@@ -31,7 +31,7 @@ function SideMonitorPanel() {
   const { sessions, activeId, monitor, monCollapsed, toggleMonCollapsed, setView } = useStore();
   const [tab, setTab] = useState<"mon" | "sys">("mon");
   const active = sessions.find((s) => s.id === activeId);
-  const m = activeId ? monitor[activeId] : undefined;
+  const m = active ? monitor[active.hostId] : undefined;
   if (!active?.connected) return null;
   const st = m?.stats;
   const memPct = st && st.mem_total ? (st.mem_used / st.mem_total) * 100 : 0;

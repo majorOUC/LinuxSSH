@@ -81,20 +81,34 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const activeSessionId = useStore((s) => s.activeId);
-  const activeIsConnected = sessions.find((s) => s.id === activeSessionId)?.connected ?? false;
+  const sessionsKey = sessions.map((s) => `${s.id}${s.connected ? "+" : "-"}`).join("|");
+  const monitoredRef = useRef<Set<string>>(new Set());
 
-  // 连接即自动开启监控采集（侧栏小部件 / 状态栏 / 监控页共用数据流）
+  // 监控按主机常驻采集：连接建立即后台持续收集，切换标签只换显示、不重启采集；
+  // 同主机多标签只跑一条采集流，断开/关闭才停止
   useEffect(() => {
-    if (!activeSessionId || !activeIsConnected) return;
-    const sid = activeSessionId;
-    api.monitorStart(sid).catch((e) => useStore.getState().setMonitorError(sid, String(e)));
-    useStore.getState().setMonitorRunning(sid, true);
-    return () => {
-      api.monitorStop(sid).catch(() => {});
-      useStore.getState().setMonitorRunning(sid, false);
-    };
-  }, [activeSessionId, activeIsConnected]);
+    const desired = new Map<string, string>();
+    for (const s of useStore.getState().sessions) {
+      if (s.connected && !desired.has(s.hostId)) desired.set(s.hostId, s.id);
+    }
+    const wanted = new Set(desired.values());
+    const cur = monitoredRef.current;
+    for (const sid of [...cur]) {
+      if (!wanted.has(sid)) {
+        cur.delete(sid);
+        api.monitorStop(sid).catch(() => {});
+        useStore.getState().setMonitorRunning(sid, false);
+      }
+    }
+    for (const sid of wanted) {
+      if (!cur.has(sid)) {
+        cur.add(sid);
+        useStore.getState().setMonitorRunning(sid, true);
+        api.monitorStart(sid).catch((e) => useStore.getState().setMonitorError(sid, String(e)));
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionsKey]);
 
   const startDrag = (e: React.MouseEvent) => {
     e.preventDefault();

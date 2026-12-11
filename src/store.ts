@@ -49,6 +49,7 @@ interface Store {
   sidebarWidth: number;
   monCollapsed: boolean;
   view: "terminal" | "monitor";
+  // 监控数据按 hostId 键控：同主机多标签共享，切换标签不重置
   monitor: Record<string, MonitorState>;
 
   loadHosts(): Promise<void>;
@@ -163,11 +164,12 @@ export const useStore = create<Store>((set, get) => ({
   async closeSession(sid) {
     await api.disconnect(sid).catch(() => {});
     set((s) => {
+      const sess = s.sessions.find((x) => x.id === sid);
       const sessions = s.sessions.filter((x) => x.id !== sid);
       const files = { ...s.files };
       delete files[sid];
       const monitor = { ...s.monitor };
-      delete monitor[sid];
+      if (sess && !sessions.some((x) => x.hostId === sess.hostId)) delete monitor[sess.hostId];
       return {
         sessions,
         files,
@@ -274,12 +276,14 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   ingestStats(sid, stats) {
+    const hostId = get().sessions.find((x) => x.id === sid)?.hostId;
+    if (!hostId) return;
     set((s) => {
-      const m = s.monitor[sid] ?? emptyMonitor();
+      const m = s.monitor[hostId] ?? emptyMonitor();
       return {
         monitor: {
           ...s.monitor,
-          [sid]: {
+          [hostId]: {
             ...m,
             stats,
             error: null,
@@ -295,19 +299,23 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   setMonitorError(sid, error) {
+    const hostId = get().sessions.find((x) => x.id === sid)?.hostId;
+    if (!hostId) return;
     set((s) => ({
       monitor: {
         ...s.monitor,
-        [sid]: { ...(s.monitor[sid] ?? emptyMonitor()), error, running: false },
+        [hostId]: { ...(s.monitor[hostId] ?? emptyMonitor()), error, running: false },
       },
     }));
   },
 
   setMonitorRunning(sid, running) {
+    const hostId = get().sessions.find((x) => x.id === sid)?.hostId;
+    if (!hostId) return;
     set((s) => ({
       monitor: {
         ...s.monitor,
-        [sid]: { ...(s.monitor[sid] ?? emptyMonitor()), running },
+        [hostId]: { ...(s.monitor[hostId] ?? emptyMonitor()), running },
       },
     }));
   },

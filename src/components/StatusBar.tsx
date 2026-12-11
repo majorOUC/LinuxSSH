@@ -4,7 +4,7 @@ import { fmtSize } from "../util";
 export default function StatusBar() {
   const { sessions, activeId, transfers, monitor } = useStore();
   const active = sessions.find((s) => s.id === activeId) ?? null;
-  const mon = activeId ? monitor[activeId] : undefined;
+  const mon = active ? monitor[active.hostId] : undefined;
   const running = transfers.filter((t) => !t.done);
   const failed = transfers.filter((t) => t.done && t.error);
   const shown = running[0] ?? failed[0] ?? null;

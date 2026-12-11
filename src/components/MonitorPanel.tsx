@@ -72,8 +72,7 @@ function fmtUptime(sec: number): string {
 export default function MonitorPanel() {
   const { sessions, activeId, monitor, setActive, setView } = useStore();
   const active = sessions.find((s) => s.id === activeId) ?? null;
-  const sid = active?.id ?? null;
-  const m = (sid ? monitor[sid] : null) ?? emptyMonitor();
+  const m = (active ? monitor[active.hostId] : null) ?? emptyMonitor();
 
   if (!active) {
     return <div className="mon-card mon-empty">连接主机后查看实时监控</div>;
