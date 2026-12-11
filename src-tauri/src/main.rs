@@ -39,6 +39,30 @@ async fn read_ssh_config() -> Result<Vec<sshconfig::SshConfigEntry>, String> {
 }
 
 #[tauri::command]
+async fn read_ssh_config_raw() -> Result<Value, String> {
+    let (path, content) = sshconfig::read_raw()?;
+    Ok(json!({ "path": path, "content": content }))
+}
+
+#[tauri::command]
+async fn write_ssh_config_raw(content: String) -> Result<(), String> {
+    sshconfig::write_raw(&content)
+}
+
+#[tauri::command]
+async fn transfer_cancel(state: State<'_, AppState>, task_id: String) -> Result<(), String> {
+    let sessions = state.sessions.lock().unwrap();
+    if sessions.is_empty() {
+        return Err("没有活动会话".into());
+    }
+    // 广播到所有会话工作线程；非本线程的任务会被忽略
+    for h in sessions.values() {
+        let _ = h.tx.send(Cmd::Cancel { task_id: task_id.clone() });
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn save_host(mut host: Host, password: Option<String>) -> Result<Host, String> {
     if host.id.is_empty() {
         host.id = uuid::Uuid::new_v4().to_string();
@@ -217,6 +241,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_hosts,
             read_ssh_config,
+            read_ssh_config_raw,
+            write_ssh_config_raw,
+            transfer_cancel,
             save_host,
             delete_host,
             connect_host,

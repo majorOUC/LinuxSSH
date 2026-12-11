@@ -49,6 +49,7 @@ export default function StatusBar() {
                 <span className="sb-transfer-size">
                   {fmtSize(shown.transferred)}{shown.total ? ` / ${fmtSize(shown.total)}` : ""}
                 </span>
+                {shown.speed > 0 && <span className="sb-speed">{fmtSize(shown.speed)}/s</span>}
               </>
             )}
           </div>

@@ -5,7 +5,7 @@ use crate::monitor::{MonState, MonitorStats, MON_SCRIPT};
 use base64::Engine;
 use serde::Serialize;
 use ssh2::{Channel, OpenFlags, OpenType, Session, Sftp};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
@@ -68,6 +68,9 @@ pub enum Cmd {
     Upload {
         local: String,
         remote: String,
+        task_id: String,
+    },
+    Cancel {
         task_id: String,
     },
     MonitorStart,
@@ -198,6 +201,7 @@ fn worker(
     let mut closed = false;
     let mut mon_channel: Option<Channel> = None;
     let mut mon_state = MonState::default();
+    let mut cancelled: HashSet<String> = HashSet::new();
 
     while !closed {
         if pump_output(&mut channel, &app, &sid, &mut buf) {
@@ -294,6 +298,11 @@ fn worker(
                     mon_state.reset();
                 }
                 Cmd::Disconnect => closed = true,
+                Cmd::Cancel { task_id } => {
+                    if owns_task(&backlog, &task_id) {
+                        cancelled.insert(task_id);
+                    }
+                }
                 Cmd::List { path, reply } => {
                     session.set_blocking(true);
                     let res = do_list(&session, &mut sftp, &path);
@@ -325,6 +334,10 @@ fn worker(
                     task_id,
                 } => {
                     let name = file_name(&remote);
+                    if cancelled.remove(&task_id) {
+                        emit_progress(&app, &task_id, &name, "download", 0, 0, true, Some("传输已取消".into()));
+                        continue;
+                    }
                     session.set_blocking(true);
                     let is_dir = ensure_sftp(&session, &mut sftp)
                         .and_then(|s| s.stat(Path::new(&remote)).map_err(|e| e.to_string()))
@@ -334,14 +347,16 @@ fn worker(
                     let res = if is_dir {
                         run_dir_download(
                             &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog,
-                            &mut buf, &task_id, &name, &remote, &local,
+                            &mut buf, &task_id, &name, &remote, &local, &mut cancelled,
                         )
                     } else {
                         run_transfer(
                             &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog,
                             &mut buf, &task_id, &name, "download", &remote, &local, 0, 0,
+                            &mut cancelled,
                         )
                     };
+                    cancelled.remove(&task_id);
                     match res {
                         Ok((t, total)) => {
                             emit_progress(&app, &task_id, &name, "download", t, total, true, None)
@@ -357,10 +372,15 @@ fn worker(
                     task_id,
                 } => {
                     let name = file_name(&local);
+                    if cancelled.remove(&task_id) {
+                        emit_progress(&app, &task_id, &name, "upload", 0, 0, true, Some("传输已取消".into()));
+                        continue;
+                    }
                     let res = run_transfer(
                         &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog, &mut buf,
-                        &task_id, &name, "upload", &local, &remote, 0, 0,
+                        &task_id, &name, "upload", &local, &remote, 0, 0, &mut cancelled,
                     );
+                    cancelled.remove(&task_id);
                     match res {
                         Ok((t, total)) => {
                             emit_progress(&app, &task_id, &name, "upload", t, total, true, None)
@@ -457,6 +477,14 @@ fn file_name(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
+/// 该任务是否属于本工作线程（正在跑或排队中）
+fn owns_task(backlog: &VecDeque<Cmd>, tid: &str) -> bool {
+    backlog.iter().any(|c| match c {
+        Cmd::Download { task_id, .. } | Cmd::Upload { task_id, .. } => task_id == tid,
+        _ => false,
+    })
+}
+
 fn do_list(
     session: &Session,
     sftp: &mut Option<Sftp>,
@@ -542,6 +570,7 @@ fn run_transfer(
     dst: &str,
     base: u64,
     grand: u64,
+    cancelled: &mut HashSet<String>,
 ) -> Result<(u64, u64), String> {
     const CHUNK: usize = 65536;
     session.set_blocking(true);
@@ -626,6 +655,11 @@ fn run_transfer(
                         session.set_blocking(true);
                         return Err("连接已断开，传输取消".into());
                     }
+                    Cmd::Cancel { task_id: tid } => {
+                        if tid == task_id || owns_task(backlog, &tid) {
+                            cancelled.insert(tid);
+                        }
+                    }
                     other => backlog.push_back(other),
                 }
             }
@@ -633,6 +667,10 @@ fn run_transfer(
                 backlog.push_back(Cmd::Disconnect);
                 session.set_blocking(true);
                 return Err("连接已断开，传输取消".into());
+            }
+            if cancelled.contains(task_id) {
+                session.set_blocking(true);
+                return Err("传输已取消".into());
             }
             session.set_blocking(true);
         }
@@ -659,6 +697,7 @@ fn run_dir_download(
     name: &str,
     remote_root: &str,
     local_root: &str,
+    cancelled: &mut HashSet<String>,
 ) -> Result<(u64, u64), String> {
     fn scan(
         s: &Sftp,
@@ -720,11 +759,14 @@ fn run_dir_download(
         emit_progress(app, task_id, name, "download", 0, grand, false, None);
         let mut done_bytes: u64 = 0;
         for (rpath, rel, _) in &files {
+            if cancelled.contains(task_id) {
+                return Err("传输已取消".into());
+            }
             let lpath = Path::new(local_root).join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
             let lstr = lpath.to_string_lossy().to_string();
             let (t, _) = run_transfer(
                 app, sid, session, sftp_slot, channel, rx, backlog, buf,
-                task_id, name, "download", rpath, &lstr, done_bytes, grand,
+                task_id, name, "download", rpath, &lstr, done_bytes, grand, cancelled,
             )?;
             done_bytes += t;
         }

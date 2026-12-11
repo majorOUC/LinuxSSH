@@ -42,7 +42,11 @@ export interface Transfer {
   total: number;
   done: boolean;
   error?: string | null;
+  speed: number;
+  updatedAt: number;
 }
+
+export type TransferInput = Omit<Transfer, "speed" | "updatedAt">;
 
 export interface TermDataPayload {
   session_id: string;

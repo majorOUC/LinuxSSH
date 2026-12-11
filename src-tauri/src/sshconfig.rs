@@ -202,3 +202,37 @@ pub fn read_ssh_config() -> Vec<SshConfigEntry> {
     parse_file(&home.join(".ssh").join("config"), &home, &mut out, &mut seen, 0);
     out
 }
+
+pub fn config_path() -> PathBuf {
+    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+    home.join(".ssh").join("config")
+}
+
+/// 读取原始文本供编辑器使用；文件不存在返回空串
+pub fn read_raw() -> Result<(String, String), String> {
+    let p = config_path();
+    let content = if p.exists() {
+        std::fs::read_to_string(&p).map_err(|e| format!("读取 {} 失败: {e}", p.display()))?
+    } else {
+        String::new()
+    };
+    Ok((p.to_string_lossy().to_string(), content))
+}
+
+/// 覆盖写入；旧文件备份为 config.bak；unix 下收紧权限 0600
+pub fn write_raw(content: &str) -> Result<(), String> {
+    let p = config_path();
+    if let Some(parent) = p.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建 ~/.ssh 失败: {e}"))?;
+    }
+    if p.exists() {
+        let _ = std::fs::copy(&p, p.with_extension("bak"));
+    }
+    std::fs::write(&p, content).map_err(|e| format!("写入 {} 失败: {e}", p.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}

@@ -5,6 +5,12 @@ export const listHosts = () => invoke<Host[]>("list_hosts");
 
 export const readSshConfig = () => invoke<SshConfigEntry[]>("read_ssh_config");
 
+export const readSshConfigRaw = () => invoke<{ path: string; content: string }>("read_ssh_config_raw");
+
+export const writeSshConfigRaw = (content: string) => invoke<void>("write_ssh_config_raw", { content });
+
+export const transferCancel = (taskId: string) => invoke<void>("transfer_cancel", { taskId });
+
 export const saveHost = (host: Host, password?: string) =>
   invoke<Host>("save_host", { host, password: password ?? null });
 

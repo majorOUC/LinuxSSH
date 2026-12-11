@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import * as api from "./api";
-import type { FileEntry, Host, MonitorStats, SessionInfo, Transfer } from "./types";
+import type { FileEntry, Host, MonitorStats, SessionInfo, Transfer, TransferInput } from "./types";
 
 export interface FilesState {
   path: string;
@@ -59,7 +59,7 @@ interface Store {
   setActive(sid: string): void;
   markClosed(sid: string): void;
   listFiles(sid: string, path: string): Promise<void>;
-  upsertTransfer(t: Transfer): void;
+  upsertTransfer(t: TransferInput): void;
   clearTransfers(): void;
   openDialog(d: DialogState): void;
   closeDialog(): void;
@@ -215,15 +215,24 @@ export const useStore = create<Store>((set, get) => ({
     set((s) => {
       const idx = s.transfers.findIndex((x) => x.taskId === t.taskId);
       const transfers = [...s.transfers];
+      const now = Date.now();
       if (idx >= 0) {
         const old = transfers[idx];
+        // 指数平滑瞬时速度，避免进度事件抖动导致数字跳变
+        let speed = old.speed;
+        if (!t.done && now - old.updatedAt >= 150) {
+          const inst = Math.max(0, (t.transferred - old.transferred) / ((now - old.updatedAt) / 1000));
+          speed = old.speed > 0 ? old.speed * 0.65 + inst * 0.35 : inst;
+        }
         transfers[idx] = {
           ...t,
           transferred: t.done && !t.error ? t.transferred : t.transferred || old.transferred,
           total: t.total || old.total,
+          speed: t.done ? 0 : speed,
+          updatedAt: now,
         };
       } else {
-        transfers.push(t);
+        transfers.push({ ...t, speed: 0, updatedAt: now });
       }
       return { transfers: transfers.slice(-50) };
     });

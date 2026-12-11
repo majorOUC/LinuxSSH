@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useStore } from "../store";
+import * as api from "../api";
 import { fmtSize } from "../util";
 import logo from "../assets/logo.png";
 
 const win = getCurrentWindow();
 const TX_W = 320;
 
-export default function TitleBar() {
+export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void }) {
   const { sessions, activeId, setActive, closeSession, openDialog, hosts, connect, transfers, clearTransfers } = useStore();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -176,6 +177,16 @@ export default function TitleBar() {
 
       <div className="tb-fill" data-tauri-drag-region />
 
+      <div className="tb-switch">
+        <button className="tb-switch-btn" title="编辑本机 SSH Config" onClick={onOpenConfig}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" />
+            <path d="M9.5 1.5v3h3" />
+            <path d="M6.2 8l-1.6 1.5L6.2 11M9.8 8l1.6 1.5L9.8 11" />
+          </svg>
+        </button>
+      </div>
+
       <div className="tb-switch" ref={txBtnRef}>
         <button className="tb-switch-btn tb-tx-btn" title="传输记录" onClick={toggleTx}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
@@ -217,15 +228,31 @@ export default function TitleBar() {
                         </span>
                         {t.done ? (
                           t.error ? (
-                            <span className="tx-err" title={t.error}>失败</span>
+                            t.error.includes("取消") ? (
+                              <span className="tx-cancelled">已取消</span>
+                            ) : (
+                              <span className="tx-err" title={t.error}>失败</span>
+                            )
                           ) : (
                             <span className="tx-ok">已完成</span>
                           )
                         ) : (
-                          <span className="tx-pct">{t.total ? `${pct.toFixed(0)}%` : "进行中"}</span>
+                          <span className="tx-pct">
+                            {t.speed > 0 && <span className="tx-speed">{fmtSize(t.speed)}/s · </span>}
+                            {t.total ? `${pct.toFixed(0)}%` : "进行中"}
+                          </span>
                         )}
                       </div>
                     </div>
+                    {!t.done && (
+                      <button
+                        className="icon-btn tx-cancel"
+                        title="取消传输"
+                        onClick={() => api.transferCancel(t.taskId).catch(() => {})}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 3l10 10M13 3L3 13" /></svg>
+                      </button>
+                    )}
                   </div>
                 );
               })}
