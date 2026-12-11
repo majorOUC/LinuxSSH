@@ -1,5 +1,12 @@
 import type { Terminal } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
+import type { SessionInfo } from "./types";
+
+/** 同主机多会话时加序号后缀，避免看起来像重复设备 */
+export function sessionTitle(list: SessionInfo[], s: SessionInfo): string {
+  const same = list.filter((x) => x.hostId === s.hostId);
+  return same.length > 1 ? `${s.title} · ${same.indexOf(s) + 1}` : s.title;
+}
 
 /** 会话 id → xterm 实例；终端字节流不经过 React 状态，直接写入 */
 export const terminals = new Map<string, { term: Terminal; fit: FitAddon }>();
