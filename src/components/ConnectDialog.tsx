@@ -63,7 +63,9 @@ export default function ConnectDialog() {
   const set = <K extends keyof Host>(k: K, v: Host[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const isImported = (e: SshConfigEntry) =>
-    hosts.some((h) => h.host === e.host_name && h.port === e.port);
+    hosts.some(
+      (h) => h.host === e.host_name && h.port === e.port && h.username === (e.user ?? "root")
+    );
 
   const pickConfig = (e: SshConfigEntry) => {
     setForm((f) => ({

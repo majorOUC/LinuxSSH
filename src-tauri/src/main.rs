@@ -65,7 +65,16 @@ async fn transfer_cancel(state: State<'_, AppState>, task_id: String) -> Result<
 #[tauri::command]
 async fn save_host(mut host: Host, password: Option<String>) -> Result<Host, String> {
     if host.id.is_empty() {
-        host.id = uuid::Uuid::new_v4().to_string();
+        // 新建时命中同 (地址,端口,用户名) 的已有主机 → 合并更新，避免重复设备
+        let all = hosts::load_hosts();
+        if let Some(old) = all
+            .iter()
+            .find(|h| h.host == host.host && h.port == host.port && h.username == host.username)
+        {
+            host.id = old.id.clone();
+        } else {
+            host.id = uuid::Uuid::new_v4().to_string();
+        }
     }
     if host.name.trim().is_empty() {
         host.name = host.host.clone();

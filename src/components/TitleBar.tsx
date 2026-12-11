@@ -26,6 +26,12 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
   const txActive = transfers.filter((t) => !t.done).length;
   const txDone = transfers.some((t) => t.done);
 
+  // 同主机多会话时加序号后缀，避免菜单里看起来像重复设备
+  const sessionLabel = (s: (typeof sessions)[number]) => {
+    const same = sessions.filter((x) => x.hostId === s.hostId);
+    return same.length > 1 ? `${s.title} · ${same.indexOf(s) + 1}` : s.title;
+  };
+
   const toggle = () => {
     if (open) {
       setOpen(false);
@@ -111,7 +117,7 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
             <rect x="2" y="8.5" width="12" height="5" rx="1.5" />
             <path d="M4.5 5h.1M4.5 11h.1" />
           </svg>
-          <span className="tb-switch-title">{active ? active.title : "未连接"}</span>
+          <span className="tb-switch-title">{active ? sessionLabel(active) : "未连接"}</span>
           {active && <span className={`dot ${active.connected ? "on" : ""}`} />}
           <svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
             <path d="M4 6l4 4 4-4" />
@@ -132,7 +138,7 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
                 }}
               >
                 <span className={`dot ${s.connected ? "on" : ""}`} />
-                <span className="tb-menu-name" title={s.title}>{s.title}</span>
+                <span className="tb-menu-name" title={sessionLabel(s)}>{sessionLabel(s)}</span>
                 <button
                   className="icon-btn tb-menu-close"
                   title="关闭会话"
@@ -161,17 +167,6 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
                 <span className="tb-menu-addr">{h.host}</span>
               </div>
             ))}
-            {active && (
-              <div
-                className="tb-menu-item tb-menu-add"
-                onClick={() => {
-                  connect(active.hostId, undefined, false);
-                  setOpen(false);
-                }}
-              >
-                <span className="plus">+</span> 新建终端（{active.title}）
-              </div>
-            )}
             <div className="tb-menu-sep" />
             <div
               className="tb-menu-item tb-menu-add"
@@ -190,7 +185,7 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
 
       <div className="tb-switch">
         <button
-          className="tb-switch-btn"
+          className="tb-switch-btn tb-newterm"
           title="新建终端：对当前主机再开一条独立会话"
           disabled={!active}
           onClick={() => active && connect(active.hostId, undefined, false)}
@@ -199,6 +194,7 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
             <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
             <path d="M4 6l2 2-2 2M8.5 10h3" />
           </svg>
+          <span className="tb-newterm-label">新建终端</span>
         </button>
       </div>
 

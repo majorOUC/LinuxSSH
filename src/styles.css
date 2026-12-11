@@ -1191,3 +1191,5 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 .tx-speed { color: var(--green); font-weight: 600; }
 .tx-cancelled { color: var(--text-3); font-weight: 600; }
 .sb-speed { color: var(--green); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tb-newterm-label { font-size: 12px; white-space: nowrap; }
+.tb-newterm:disabled { opacity: 0.45; }

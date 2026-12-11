@@ -32,10 +32,38 @@ fn hosts_file() -> PathBuf {
 }
 
 pub fn load_hosts() -> Vec<Host> {
-    std::fs::read_to_string(hosts_file())
+    let all: Vec<Host> = std::fs::read_to_string(hosts_file())
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let n = all.len();
+    let cleaned = dedupe(all);
+    if cleaned.len() != n {
+        let _ = save_hosts(&cleaned);
+    }
+    cleaned
+}
+
+/// 按 (地址, 端口, 用户名) 去重；保留已存凭据的那条，丢弃另一条及其凭据
+fn dedupe(hosts: Vec<Host>) -> Vec<Host> {
+    let mut out: Vec<Host> = Vec::new();
+    for h in hosts {
+        if let Some(pos) = out
+            .iter()
+            .position(|o| o.host == h.host && o.port == h.port && o.username == h.username)
+        {
+            if get_secret(&h.id).is_some() && get_secret(&out[pos].id).is_none() {
+                let old_id = out[pos].id.clone();
+                out[pos] = h;
+                delete_secret(&old_id);
+            } else {
+                delete_secret(&h.id);
+            }
+        } else {
+            out.push(h);
+        }
+    }
+    out
 }
 
 pub fn save_hosts(hosts: &[Host]) -> Result<(), String> {
