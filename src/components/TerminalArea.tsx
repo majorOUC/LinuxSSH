@@ -30,6 +30,23 @@ const TERM_THEME = {
   brightWhite: "#ffffff",
 };
 
+function copySelection(term: Terminal) {
+  const sel = term.getSelection();
+  if (!sel) return;
+  navigator.clipboard
+    .writeText(sel)
+    .catch(() => useStore.getState().showToast("复制失败：无法写入系统剪贴板"));
+}
+
+function pasteClipboard(term: Terminal) {
+  navigator.clipboard
+    .readText()
+    .then((t) => {
+      if (t) term.paste(t);
+    })
+    .catch(() => useStore.getState().showToast("粘贴失败：无法读取系统剪贴板"));
+}
+
 function TerminalView({ session, active }: { session: SessionInfo; active: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -54,6 +71,25 @@ function TerminalView({ session, active }: { session: SessionInfo; active: boole
 
     term.onData((d) => {
       api.termWrite(session.id, d).catch(() => {});
+    });
+
+    // 复制/粘贴键位（Windows Terminal 约定）：
+    // Ctrl+Shift+C/V 强制复制/粘贴；Ctrl+C 有选区时复制、无选区发 SIGINT；
+    // Ctrl+V / Shift+Insert 粘贴；Ctrl+Insert 复制
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.type !== "keydown") return true;
+      const key = e.key.toLowerCase();
+      const ctrl = e.ctrlKey && !e.altKey;
+      if (ctrl && e.shiftKey && key === "c") { copySelection(term); return false; }
+      if (ctrl && e.shiftKey && key === "v") { pasteClipboard(term); return false; }
+      if (ctrl && !e.shiftKey && key === "c") {
+        if (term.hasSelection()) { copySelection(term); return false; }
+        return true;
+      }
+      if (ctrl && !e.shiftKey && key === "v") { pasteClipboard(term); return false; }
+      if (e.shiftKey && e.key === "Insert") { pasteClipboard(term); return false; }
+      if (ctrl && e.key === "Insert") { copySelection(term); return false; }
+      return true;
     });
     let resizeTimer: number | undefined;
     term.onResize(({ cols, rows }) => {
@@ -96,6 +132,11 @@ function TerminalView({ session, active }: { session: SessionInfo; active: boole
       ref={ref}
       className="term-host"
       style={{ display: active ? "block" : "none" }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const r = terminals.get(session.id);
+        if (r) pasteClipboard(r.term);
+      }}
     />
   );
 }
