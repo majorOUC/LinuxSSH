@@ -54,7 +54,7 @@ interface Store {
   loadHosts(): Promise<void>;
   saveHost(h: Host, password?: string): Promise<Host>;
   deleteHost(id: string): Promise<void>;
-  connect(hostId: string, password?: string): Promise<boolean>;
+  connect(hostId: string, password?: string, reuse?: boolean): Promise<boolean>;
   closeSession(sid: string): Promise<void>;
   setActive(sid: string): void;
   markClosed(sid: string): void;
@@ -123,9 +123,9 @@ export const useStore = create<Store>((set, get) => ({
     }));
   },
 
-  async connect(hostId, password) {
+  async connect(hostId, password, reuse = true) {
     const existing = get().sessions.find((x) => x.hostId === hostId && x.connected);
-    if (existing && !password) {
+    if (reuse && existing && !password) {
       set({ activeId: existing.id, dialog: null });
       return true;
     }
@@ -220,7 +220,7 @@ export const useStore = create<Store>((set, get) => ({
         const old = transfers[idx];
         // 指数平滑瞬时速度，避免进度事件抖动导致数字跳变
         let speed = old.speed;
-        if (!t.done && now - old.updatedAt >= 150) {
+        if (!t.done && now - old.updatedAt >= 50) {
           const inst = Math.max(0, (t.transferred - old.transferred) / ((now - old.updatedAt) / 1000));
           speed = old.speed > 0 ? old.speed * 0.65 + inst * 0.35 : inst;
         }

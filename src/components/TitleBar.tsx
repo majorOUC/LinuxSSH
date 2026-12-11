@@ -161,6 +161,17 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
                 <span className="tb-menu-addr">{h.host}</span>
               </div>
             ))}
+            {active && (
+              <div
+                className="tb-menu-item tb-menu-add"
+                onClick={() => {
+                  connect(active.hostId, undefined, false);
+                  setOpen(false);
+                }}
+              >
+                <span className="plus">+</span> 新建终端（{active.title}）
+              </div>
+            )}
             <div className="tb-menu-sep" />
             <div
               className="tb-menu-item tb-menu-add"
@@ -176,6 +187,20 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
         )}
 
       <div className="tb-fill" data-tauri-drag-region />
+
+      <div className="tb-switch">
+        <button
+          className="tb-switch-btn"
+          title="新建终端：对当前主机再开一条独立会话"
+          disabled={!active}
+          onClick={() => active && connect(active.hostId, undefined, false)}
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+            <path d="M4 6l2 2-2 2M8.5 10h3" />
+          </svg>
+        </button>
+      </div>
 
       <div className="tb-switch">
         <button className="tb-switch-btn" title="编辑本机 SSH Config" onClick={onOpenConfig}>

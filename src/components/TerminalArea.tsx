@@ -80,15 +80,21 @@ function TerminalView({ session, active }: { session: SessionInfo; active: boole
       if (e.type !== "keydown") return true;
       const key = e.key.toLowerCase();
       const ctrl = e.ctrlKey && !e.altKey;
-      if (ctrl && e.shiftKey && key === "c") { copySelection(term); return false; }
-      if (ctrl && e.shiftKey && key === "v") { pasteClipboard(term); return false; }
+      // preventDefault 阻断浏览器原生 paste/copy 事件，避免与 term.paste 叠加造成双份粘贴
+      const handle = (fn: () => void) => {
+        e.preventDefault();
+        fn();
+        return false;
+      };
+      if (ctrl && e.shiftKey && key === "c") return handle(() => copySelection(term));
+      if (ctrl && e.shiftKey && key === "v") return handle(() => pasteClipboard(term));
       if (ctrl && !e.shiftKey && key === "c") {
-        if (term.hasSelection()) { copySelection(term); return false; }
+        if (term.hasSelection()) return handle(() => copySelection(term));
         return true;
       }
-      if (ctrl && !e.shiftKey && key === "v") { pasteClipboard(term); return false; }
-      if (e.shiftKey && e.key === "Insert") { pasteClipboard(term); return false; }
-      if (ctrl && e.key === "Insert") { copySelection(term); return false; }
+      if (ctrl && !e.shiftKey && key === "v") return handle(() => pasteClipboard(term));
+      if (e.shiftKey && e.key === "Insert") return handle(() => pasteClipboard(term));
+      if (ctrl && e.key === "Insert") return handle(() => copySelection(term));
       return true;
     });
     let resizeTimer: number | undefined;
