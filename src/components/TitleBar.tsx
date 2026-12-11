@@ -11,35 +11,32 @@ const TX_W = 320;
 
 export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void }) {
   const { sessions, activeId, setActive, closeSession, openDialog, hosts, connect, transfers, clearTransfers } = useStore();
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const [addOpen, setAddOpen] = useState(false);
+  const [addPos, setAddPos] = useState({ top: 0, left: 0 });
   const [txOpen, setTxOpen] = useState(false);
   const [txPos, setTxPos] = useState({ top: 0, left: 0 });
-  const btnRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLDivElement>(null);
+  const addMenuRef = useRef<HTMLDivElement>(null);
   const txBtnRef = useRef<HTMLDivElement>(null);
   const txPanelRef = useRef<HTMLDivElement>(null);
   const active = sessions.find((s) => s.id === activeId) ?? null;
-  const offlineHosts = hosts.filter(
-    (h) => !sessions.some((s) => s.hostId === h.id && s.connected)
-  );
   const txActive = transfers.filter((t) => !t.done).length;
   const txDone = transfers.some((t) => t.done);
 
-  const toggle = () => {
-    if (open) {
-      setOpen(false);
+  const toggleAdd = () => {
+    if (addOpen) {
+      setAddOpen(false);
       return;
     }
-    const r = btnRef.current?.getBoundingClientRect();
+    const r = addRef.current?.getBoundingClientRect();
     if (r) {
-      setPos({
+      setAddPos({
         top: r.bottom + 5,
-        left: Math.max(8, Math.min(r.left, window.innerWidth - 340)),
+        left: Math.max(8, Math.min(r.left, window.innerWidth - 280)),
       });
     }
     setTxOpen(false);
-    setOpen(true);
+    setAddOpen(true);
   };
 
   const toggleTx = () => {
@@ -54,32 +51,32 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
         left: Math.max(8, r.right - TX_W),
       });
     }
-    setOpen(false);
+    setAddOpen(false);
     setTxOpen(true);
   };
 
   useEffect(() => {
-    if (!open && !txOpen) return;
+    if (!addOpen && !txOpen) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (
-        btnRef.current?.contains(t) ||
-        menuRef.current?.contains(t) ||
+        addRef.current?.contains(t) ||
+        addMenuRef.current?.contains(t) ||
         txBtnRef.current?.contains(t) ||
         txPanelRef.current?.contains(t)
       )
         return;
-      setOpen(false);
+      setAddOpen(false);
       setTxOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setOpen(false);
+        setAddOpen(false);
         setTxOpen(false);
       }
     };
     const onResize = () => {
-      setOpen(false);
+      setAddOpen(false);
       setTxOpen(false);
     };
     window.addEventListener("mousedown", onDown);
@@ -90,7 +87,7 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
     };
-  }, [open, txOpen]);
+  }, [addOpen, txOpen]);
 
   return (
     <div className="titlebar" data-tauri-drag-region>
@@ -99,64 +96,62 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
         <span className="app-name">LinuxSSH</span>
       </div>
 
-      <div className="tb-switch" ref={btnRef}>
-        <button
-          className="tb-switch-btn"
-          disabled={sessions.length === 0}
-          title="切换设备"
-          onClick={toggle}
-        >
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-            <rect x="2" y="2.5" width="12" height="5" rx="1.5" />
-            <rect x="2" y="8.5" width="12" height="5" rx="1.5" />
-            <path d="M4.5 5h.1M4.5 11h.1" />
-          </svg>
-          <span className="tb-switch-title">{active ? sessionTitle(sessions, active) : "未连接"}</span>
-          {active && <span className={`dot ${active.connected ? "on" : ""}`} />}
-          <svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <path d="M4 6l4 4 4-4" />
-          </svg>
-        </button>
+      <div className="tb-tabs">
+        {sessions.length === 0 && <span className="tb-tabs-empty">未连接</span>}
+        {sessions.map((s) => (
+          <div
+            key={s.id}
+            className={`tb-tab ${s.id === activeId ? "active" : ""}`}
+            title={sessionTitle(sessions, s)}
+            onClick={() => setActive(s.id)}
+          >
+            <span className={`dot ${s.connected ? "on" : ""}`} />
+            <span className="tb-tab-name">{sessionTitle(sessions, s)}</span>
+            <button
+              className="tb-tab-close"
+              title="关闭终端"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeSession(s.id);
+              }}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <div className="tb-tab-add-wrap" ref={addRef}>
+          <button className="tb-tab-add" title="新建终端" onClick={toggleAdd}>
+            +
+          </button>
+        </div>
       </div>
 
-      {open &&
+      {addOpen &&
         createPortal(
-          <div className="tb-menu" ref={menuRef} style={{ top: pos.top, left: pos.left }}>
-            {sessions.map((s) => (
+          <div className="tb-menu" ref={addMenuRef} style={{ top: addPos.top, left: addPos.left, width: 260 }}>
+            {active && (
               <div
-                key={s.id}
-                className={`tb-menu-item ${s.id === activeId ? "active" : ""}`}
+                className="tb-menu-item tb-menu-add"
                 onClick={() => {
-                  setActive(s.id);
-                  setOpen(false);
+                  connect(active.hostId, undefined, false);
+                  setAddOpen(false);
                 }}
               >
-                <span className={`dot ${s.connected ? "on" : ""}`} />
-                <span className="tb-menu-name" title={sessionTitle(sessions, s)}>{sessionTitle(sessions, s)}</span>
-                <button
-                  className="icon-btn tb-menu-close"
-                  title="关闭会话"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeSession(s.id);
-                  }}
-                >
-                  ×
-                </button>
+                <span className="plus">+</span> 当前主机新终端（{active.title}）
               </div>
-            ))}
-            {offlineHosts.length > 0 && <div className="tb-menu-sep" />}
-            {offlineHosts.map((h) => (
+            )}
+            {hosts.length > 0 && <div className="tb-menu-sep" />}
+            {hosts.map((h) => (
               <div
                 key={h.id}
                 className="tb-menu-item"
                 title={`${h.username}@${h.host}:${h.port}`}
                 onClick={() => {
                   connect(h.id);
-                  setOpen(false);
+                  setAddOpen(false);
                 }}
               >
-                <span className="dot" />
+                <span className={`dot ${sessions.some((s) => s.hostId === h.id && s.connected) ? "on" : ""}`} />
                 <span className="tb-menu-name">{h.name}</span>
                 <span className="tb-menu-addr">{h.host}</span>
               </div>
@@ -166,10 +161,10 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
               className="tb-menu-item tb-menu-add"
               onClick={() => {
                 openDialog({ mode: "new", host: null });
-                setOpen(false);
+                setAddOpen(false);
               }}
             >
-              <span className="plus">+</span> 新建连接
+              <span className="plus">+</span> 新建连接…
             </div>
           </div>,
           document.body
