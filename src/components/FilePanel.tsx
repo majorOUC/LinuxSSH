@@ -113,6 +113,17 @@ export default function FilePanel() {
   };
 
   const onDownload = async (f: FileEntry) => {
+    if (f.is_dir) {
+      const dir = await openDialog({ directory: true, title: `选择「${f.name}」文件夹的保存位置` });
+      if (!dir) return;
+      const base = String(dir).replace(/[\\/]+$/, "");
+      try {
+        await api.sftpDownload(sid, f.path, `${base}\\${f.name}`);
+      } catch (e) {
+        showToast(String(e));
+      }
+      return;
+    }
     const dest = await saveDialog({ defaultPath: f.name, title: "保存到" });
     if (!dest) return;
     try {
@@ -243,8 +254,8 @@ export default function FilePanel() {
                   <td className="col-perm mono">{fmtPerm(f.perm, f.is_dir)}</td>
                   <td className="col-owner">{f.uid}({f.gid})</td>
                   <td className="col-act" onClick={(e) => e.stopPropagation()}>
-                    {!f.is_dir && confirmDel !== f.path && (
-                      <button className="icon-btn" title="下载" onClick={() => onDownload(f)}>
+                    {confirmDel !== f.path && (
+                      <button className="icon-btn" title={f.is_dir ? "下载文件夹" : "下载"} onClick={() => onDownload(f)}>
                         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 2.5v9M4 8l4 4 4-4M2.5 13.5h11" /></svg>
                       </button>
                     )}

@@ -325,10 +325,23 @@ fn worker(
                     task_id,
                 } => {
                     let name = file_name(&remote);
-                    let res = run_transfer(
-                        &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog, &mut buf,
-                        &task_id, &name, "download", &remote, &local,
-                    );
+                    session.set_blocking(true);
+                    let is_dir = ensure_sftp(&session, &mut sftp)
+                        .and_then(|s| s.stat(Path::new(&remote)).map_err(|e| e.to_string()))
+                        .map(|st| st.is_dir())
+                        .unwrap_or(false);
+                    session.set_blocking(false);
+                    let res = if is_dir {
+                        run_dir_download(
+                            &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog,
+                            &mut buf, &task_id, &name, &remote, &local,
+                        )
+                    } else {
+                        run_transfer(
+                            &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog,
+                            &mut buf, &task_id, &name, "download", &remote, &local, 0, 0,
+                        )
+                    };
                     match res {
                         Ok((t, total)) => {
                             emit_progress(&app, &task_id, &name, "download", t, total, true, None)
@@ -346,7 +359,7 @@ fn worker(
                     let name = file_name(&local);
                     let res = run_transfer(
                         &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog, &mut buf,
-                        &task_id, &name, "upload", &local, &remote,
+                        &task_id, &name, "upload", &local, &remote, 0, 0,
                     );
                     match res {
                         Ok((t, total)) => {
@@ -511,6 +524,7 @@ fn emit_progress(
 
 /// 分块传输；每块之间泵终端输出并响应输入，保证终端流畅。
 /// download: src=remote dst=local；upload: src=local dst=remote
+/// display/base/grand：文件夹下载时多文件聚合为一条任务进度（base=已完成字节，grand=总字节；grand=0 表示单文件用自己的 total）
 #[allow(clippy::too_many_arguments)]
 fn run_transfer(
     app: &AppHandle,
@@ -522,10 +536,12 @@ fn run_transfer(
     backlog: &mut VecDeque<Cmd>,
     buf: &mut [u8],
     task_id: &str,
-    name: &str,
+    display: &str,
     kind: &str,
     src: &str,
     dst: &str,
+    base: u64,
+    grand: u64,
 ) -> Result<(u64, u64), String> {
     const CHUNK: usize = 65536;
     session.set_blocking(true);
@@ -558,7 +574,7 @@ fn run_transfer(
             (Some(rf), Some(lf), total, false)
         };
 
-        emit_progress(app, task_id, name, kind, 0, total, false, None);
+        emit_progress(app, task_id, display, kind, base, if grand > 0 { grand } else { total }, false, None);
 
         loop {
             let n = if is_download {
@@ -592,7 +608,7 @@ fn run_transfer(
             }
             transferred += n as u64;
             if last_emit.elapsed() > Duration::from_millis(100) {
-                emit_progress(app, task_id, name, kind, transferred, total, false, None);
+                emit_progress(app, task_id, display, kind, base + transferred, if grand > 0 { grand } else { total }, false, None);
                 last_emit = Instant::now();
             }
 
@@ -620,8 +636,99 @@ fn run_transfer(
             }
             session.set_blocking(true);
         }
-        emit_progress(app, task_id, name, kind, transferred, total, false, None);
+        emit_progress(app, task_id, display, kind, base + transferred, if grand > 0 { grand } else { total }, false, None);
         Ok((transferred, total))
+    })();
+    session.set_blocking(false);
+    result
+}
+
+/// 文件夹递归下载：先扫描整棵树汇总总大小，再逐文件传输，聚合为一条任务进度。
+/// 跳过符号链接防循环；层级上限 64；任一文件失败则整个任务报错（已下载部分保留）。
+#[allow(clippy::too_many_arguments)]
+fn run_dir_download(
+    app: &AppHandle,
+    sid: &str,
+    session: &Session,
+    sftp_slot: &mut Option<Sftp>,
+    channel: &mut Channel,
+    rx: &Receiver<Cmd>,
+    backlog: &mut VecDeque<Cmd>,
+    buf: &mut [u8],
+    task_id: &str,
+    name: &str,
+    remote_root: &str,
+    local_root: &str,
+) -> Result<(u64, u64), String> {
+    fn scan(
+        s: &Sftp,
+        base: &str,
+        rel: &str,
+        depth: u32,
+        files: &mut Vec<(String, String, u64)>,
+        dirs: &mut Vec<String>,
+    ) -> Result<(), String> {
+        if depth > 64 {
+            return Err("目录层级超过 64 层，已中止下载".into());
+        }
+        let entries = s
+            .readdir(Path::new(base))
+            .map_err(|e| format!("读取目录 {base} 失败: {e}"))?;
+        for (p, st) in entries {
+            let fname = match p.file_name() {
+                Some(n) => n.to_string_lossy().to_string(),
+                None => continue,
+            };
+            if fname == "." || fname == ".." {
+                continue;
+            }
+            // 跳过符号链接，避免环路与重复下载
+            if st.perm.unwrap_or(0) & 0o170000 == 0o120000 {
+                continue;
+            }
+            let rrel = if rel.is_empty() {
+                fname.clone()
+            } else {
+                format!("{rel}/{fname}")
+            };
+            let rpath = join_remote(base, &fname);
+            if st.is_dir() {
+                dirs.push(rrel.clone());
+                scan(s, &rpath, &rrel, depth + 1, files, dirs)?;
+            } else {
+                files.push((rpath, rrel, st.size.unwrap_or(0)));
+            }
+        }
+        Ok(())
+    }
+
+    session.set_blocking(true);
+    let result = (|| -> Result<(u64, u64), String> {
+        let (files, dirs, grand) = {
+            let s = ensure_sftp(session, sftp_slot)?;
+            let mut files: Vec<(String, String, u64)> = Vec::new();
+            let mut dirs: Vec<String> = vec![String::new()];
+            scan(s, remote_root, "", 0, &mut files, &mut dirs)?;
+            let grand: u64 = files.iter().map(|f| f.2).sum();
+            (files, dirs, grand)
+        };
+        for d in &dirs {
+            let p = Path::new(local_root).join(d.replace('/', std::path::MAIN_SEPARATOR_STR));
+            std::fs::create_dir_all(&p)
+                .map_err(|e| format!("创建本地目录 {} 失败: {e}", p.display()))?;
+        }
+        emit_progress(app, task_id, name, "download", 0, grand, false, None);
+        let mut done_bytes: u64 = 0;
+        for (rpath, rel, _) in &files {
+            let lpath = Path::new(local_root).join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+            let lstr = lpath.to_string_lossy().to_string();
+            let (t, _) = run_transfer(
+                app, sid, session, sftp_slot, channel, rx, backlog, buf,
+                task_id, name, "download", rpath, &lstr, done_bytes, grand,
+            )?;
+            done_bytes += t;
+        }
+        Ok((done_bytes, grand))
     })();
     session.set_blocking(false);
     result
