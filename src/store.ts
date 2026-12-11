@@ -1,0 +1,305 @@
+import { create } from "zustand";
+import * as api from "./api";
+import type { FileEntry, Host, MonitorStats, SessionInfo, Transfer } from "./types";
+
+export interface FilesState {
+  path: string;
+  entries: FileEntry[];
+  loading: boolean;
+  error: string | null;
+}
+
+export interface DialogState {
+  mode: "new" | "edit" | "auth";
+  host: Host | null;
+}
+
+export interface MonitorState {
+  stats: MonitorStats | null;
+  cpuHist: number[];
+  memHist: number[];
+  rxHist: number[];
+  txHist: number[];
+  error: string | null;
+  running: boolean;
+}
+
+const HIST_CAP = 60;
+const push = (arr: number[], v: number) => [...arr.slice(-(HIST_CAP - 1)), v];
+
+export const emptyMonitor = (): MonitorState => ({
+  stats: null,
+  cpuHist: [],
+  memHist: [],
+  rxHist: [],
+  txHist: [],
+  error: null,
+  running: false,
+});
+
+interface Store {
+  hosts: Host[];
+  sessions: SessionInfo[];
+  activeId: string | null;
+  files: Record<string, FilesState>;
+  transfers: Transfer[];
+  dialog: DialogState | null;
+  toast: string | null;
+  split: number;
+  sidebarWidth: number;
+  monCollapsed: boolean;
+  view: "terminal" | "monitor";
+  monitor: Record<string, MonitorState>;
+
+  loadHosts(): Promise<void>;
+  saveHost(h: Host, password?: string): Promise<Host>;
+  deleteHost(id: string): Promise<void>;
+  connect(hostId: string, password?: string): Promise<boolean>;
+  closeSession(sid: string): Promise<void>;
+  setActive(sid: string): void;
+  markClosed(sid: string): void;
+  listFiles(sid: string, path: string): Promise<void>;
+  upsertTransfer(t: Transfer): void;
+  clearTransfers(): void;
+  openDialog(d: DialogState): void;
+  closeDialog(): void;
+  showToast(msg: string): void;
+  setSplit(v: number): void;
+  setSidebarWidth(v: number): void;
+  toggleMonCollapsed(): void;
+  setView(v: "terminal" | "monitor"): void;
+  ingestStats(sid: string, stats: MonitorStats): void;
+  setMonitorError(sid: string, error: string): void;
+  setMonitorRunning(sid: string, running: boolean): void;
+}
+
+let toastTimer: number | undefined;
+
+const savedSideW = Number(localStorage.getItem("linuxssh.sidebarWidth"));
+
+export const useStore = create<Store>((set, get) => ({
+  hosts: [],
+  sessions: [],
+  activeId: null,
+  files: {},
+  transfers: [],
+  dialog: null,
+  toast: null,
+  split: 52,
+  sidebarWidth: savedSideW >= 200 && savedSideW <= 440 ? savedSideW : 256,
+  monCollapsed: false,
+  view: "terminal",
+  monitor: {},
+
+  async loadHosts() {
+    try {
+      set({ hosts: await api.listHosts() });
+    } catch (e) {
+      get().showToast(String(e));
+    }
+  },
+
+  async saveHost(h, password) {
+    const saved = await api.saveHost(h, password);
+    set((s) => {
+      const idx = s.hosts.findIndex((x) => x.id === saved.id);
+      const hosts = [...s.hosts];
+      if (idx >= 0) hosts[idx] = saved;
+      else hosts.push(saved);
+      return { hosts };
+    });
+    return saved;
+  },
+
+  async deleteHost(id) {
+    await api.deleteHost(id);
+    set((s) => ({
+      hosts: s.hosts.filter((h) => h.id !== id),
+      sessions: s.sessions.filter((x) => x.hostId !== id),
+      activeId:
+        s.sessions.find((x) => x.id === s.activeId)?.hostId === id
+          ? (s.sessions.find((x) => x.hostId !== id)?.id ?? null)
+          : s.activeId,
+    }));
+  },
+
+  async connect(hostId, password) {
+    const existing = get().sessions.find((x) => x.hostId === hostId && x.connected);
+    if (existing && !password) {
+      set({ activeId: existing.id, dialog: null });
+      return true;
+    }
+    const host = get().hosts.find((h) => h.id === hostId);
+    try {
+      const r = await api.connectHost(hostId, password, 80, 24);
+      const session: SessionInfo = {
+        id: r.session_id,
+        hostId: r.host_id,
+        title: r.title,
+        latency: r.latency_ms,
+        connected: true,
+      };
+      set((s) => ({
+        sessions: [...s.sessions, session],
+        activeId: session.id,
+        dialog: null,
+        files: {
+          ...s.files,
+          [session.id]: { path: ".", entries: [], loading: true, error: null },
+        },
+      }));
+      get().listFiles(session.id, ".");
+      return true;
+    } catch (e) {
+      const msg = String(e);
+      get().showToast(msg);
+      if (/认证|密码|私钥|auth/i.test(msg) && host) {
+        set({ dialog: { mode: "auth", host } });
+      }
+      return false;
+    }
+  },
+
+  async closeSession(sid) {
+    await api.disconnect(sid).catch(() => {});
+    set((s) => {
+      const sessions = s.sessions.filter((x) => x.id !== sid);
+      const files = { ...s.files };
+      delete files[sid];
+      const monitor = { ...s.monitor };
+      delete monitor[sid];
+      return {
+        sessions,
+        files,
+        monitor,
+        activeId: s.activeId === sid ? (sessions[sessions.length - 1]?.id ?? null) : s.activeId,
+      };
+    });
+  },
+
+  setActive(sid) {
+    set({ activeId: sid });
+  },
+
+  markClosed(sid) {
+    const sess = get().sessions.find((x) => x.id === sid);
+    set((s) => ({
+      sessions: s.sessions.map((x) => (x.id === sid ? { ...x, connected: false } : x)),
+    }));
+    if (sess) get().showToast(`「${sess.title}」连接已断开`);
+  },
+
+  async listFiles(sid, path) {
+    set((s) => ({
+      files: {
+        ...s.files,
+        [sid]: { ...(s.files[sid] ?? { path: ".", entries: [] }), loading: true, error: null },
+      },
+    }));
+    try {
+      const r = await api.sftpList(sid, path);
+      set((s) => ({
+        files: { ...s.files, [sid]: { path: r.path, entries: r.entries, loading: false, error: null } },
+      }));
+    } catch (e) {
+      set((s) => ({
+        files: {
+          ...s.files,
+          [sid]: { ...(s.files[sid] ?? { path, entries: [] }), loading: false, error: String(e) },
+        },
+      }));
+    }
+  },
+
+  upsertTransfer(t) {
+    set((s) => {
+      const idx = s.transfers.findIndex((x) => x.taskId === t.taskId);
+      const transfers = [...s.transfers];
+      if (idx >= 0) {
+        const old = transfers[idx];
+        transfers[idx] = {
+          ...t,
+          transferred: t.done && !t.error ? t.transferred : t.transferred || old.transferred,
+          total: t.total || old.total,
+        };
+      } else {
+        transfers.push(t);
+      }
+      return { transfers: transfers.slice(-50) };
+    });
+  },
+
+  clearTransfers() {
+    set((s) => ({ transfers: s.transfers.filter((t) => !t.done) }));
+  },
+
+  openDialog(d) {
+    set({ dialog: d });
+  },
+  closeDialog() {
+    set({ dialog: null });
+  },
+
+  showToast(msg) {
+    if (toastTimer) window.clearTimeout(toastTimer);
+    set({ toast: msg });
+    toastTimer = window.setTimeout(() => set({ toast: null }), 4000);
+  },
+
+  setSplit(v) {
+    set({ split: Math.min(80, Math.max(25, v)) });
+  },
+
+  setSidebarWidth(v) {
+    const w = Math.min(440, Math.max(200, Math.round(v)));
+    localStorage.setItem("linuxssh.sidebarWidth", String(w));
+    set({ sidebarWidth: w });
+  },
+
+  toggleMonCollapsed() {
+    set((s) => ({ monCollapsed: !s.monCollapsed }));
+  },
+
+  setView(v) {
+    set({ view: v });
+  },
+
+  ingestStats(sid, stats) {
+    set((s) => {
+      const m = s.monitor[sid] ?? emptyMonitor();
+      return {
+        monitor: {
+          ...s.monitor,
+          [sid]: {
+            ...m,
+            stats,
+            error: null,
+            running: true,
+            cpuHist: push(m.cpuHist, stats.cpu),
+            memHist: push(m.memHist, stats.mem_total ? (stats.mem_used / stats.mem_total) * 100 : 0),
+            rxHist: push(m.rxHist, stats.rx_rate),
+            txHist: push(m.txHist, stats.tx_rate),
+          },
+        },
+      };
+    });
+  },
+
+  setMonitorError(sid, error) {
+    set((s) => ({
+      monitor: {
+        ...s.monitor,
+        [sid]: { ...(s.monitor[sid] ?? emptyMonitor()), error, running: false },
+      },
+    }));
+  },
+
+  setMonitorRunning(sid, running) {
+    set((s) => ({
+      monitor: {
+        ...s.monitor,
+        [sid]: { ...(s.monitor[sid] ?? emptyMonitor()), running },
+      },
+    }));
+  },
+}));

@@ -1,0 +1,236 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod hosts;
+mod monitor;
+mod ssh;
+mod sshconfig;
+
+use hosts::Host;
+use serde_json::{json, Value};
+use ssh::{Cmd, ListResult, SessionHandle};
+use std::collections::HashMap;
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager, State};
+use tokio::sync::oneshot;
+
+#[derive(Default)]
+struct AppState {
+    sessions: Mutex<HashMap<String, SessionHandle>>,
+}
+
+fn tx_for(state: &State<'_, AppState>, sid: &str) -> Result<std::sync::mpsc::Sender<Cmd>, String> {
+    state
+        .sessions
+        .lock()
+        .unwrap()
+        .get(sid)
+        .map(|h| h.tx.clone())
+        .ok_or_else(|| "会话不存在或已断开".to_string())
+}
+
+#[tauri::command]
+async fn list_hosts() -> Result<Vec<Host>, String> {
+    Ok(hosts::load_hosts())
+}
+
+#[tauri::command]
+async fn read_ssh_config() -> Result<Vec<sshconfig::SshConfigEntry>, String> {
+    Ok(sshconfig::read_ssh_config())
+}
+
+#[tauri::command]
+async fn save_host(mut host: Host, password: Option<String>) -> Result<Host, String> {
+    if host.id.is_empty() {
+        host.id = uuid::Uuid::new_v4().to_string();
+    }
+    if host.name.trim().is_empty() {
+        host.name = host.host.clone();
+    }
+    if host.group.trim().is_empty() {
+        host.group = "默认分组".into();
+    }
+    let mut all = hosts::load_hosts();
+    match all.iter_mut().find(|h| h.id == host.id) {
+        Some(old) => *old = host.clone(),
+        None => all.push(host.clone()),
+    }
+    hosts::save_hosts(&all)?;
+    match password {
+        Some(p) if !p.is_empty() && host.save_password => hosts::set_secret(&host.id, &p)?,
+        _ if !host.save_password => hosts::delete_secret(&host.id),
+        _ => {}
+    }
+    Ok(host)
+}
+
+#[tauri::command]
+async fn delete_host(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let mut all = hosts::load_hosts();
+    all.retain(|h| h.id != id);
+    hosts::save_hosts(&all)?;
+    hosts::delete_secret(&id);
+    // 关闭该主机的活动会话
+    let mut sessions = state.sessions.lock().unwrap();
+    let sids: Vec<String> = sessions
+        .iter()
+        .filter(|(_, h)| h.host_id == id)
+        .map(|(k, _)| k.clone())
+        .collect();
+    for sid in sids {
+        if let Some(h) = sessions.remove(&sid) {
+            let _ = h.tx.send(Cmd::Disconnect);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn connect_host(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    host_id: String,
+    password: Option<String>,
+    cols: u32,
+    rows: u32,
+) -> Result<Value, String> {
+    let host = hosts::load_hosts()
+        .into_iter()
+        .find(|h| h.id == host_id)
+        .ok_or("主机不存在")?;
+    let provided = password.filter(|p| !p.is_empty());
+    if let Some(p) = &provided {
+        if host.save_password {
+            let _ = hosts::set_secret(&host.id, p);
+        }
+    }
+    let secret = provided.or_else(|| hosts::get_secret(&host_id));
+    let h = host.clone();
+    let outcome =
+        tokio::task::spawn_blocking(move || ssh::connect(app, h, secret, cols, rows))
+            .await
+            .map_err(|e| e.to_string())??;
+    let title = host.name.clone();
+    state.sessions.lock().unwrap().insert(
+        outcome.session_id.clone(),
+        SessionHandle {
+            tx: outcome.tx,
+            host_id: host.id.clone(),
+            title: title.clone(),
+        },
+    );
+    Ok(json!({
+        "session_id": outcome.session_id,
+        "title": title,
+        "host_id": host.id,
+        "latency_ms": outcome.latency_ms,
+    }))
+}
+
+#[tauri::command]
+async fn term_write(state: State<'_, AppState>, session_id: String, data: String) -> Result<(), String> {
+    tx_for(&state, &session_id)?.send(Cmd::Input(data.into_bytes())).map_err(|_| "会话已关闭".into())
+}
+
+#[tauri::command]
+async fn term_resize(state: State<'_, AppState>, session_id: String, cols: u32, rows: u32) -> Result<(), String> {
+    tx_for(&state, &session_id)?.send(Cmd::Resize(cols, rows)).map_err(|_| "会话已关闭".into())
+}
+
+#[tauri::command]
+async fn disconnect(state: State<'_, AppState>, session_id: String) -> Result<(), String> {
+    if let Some(h) = state.sessions.lock().unwrap().remove(&session_id) {
+        let _ = h.tx.send(Cmd::Disconnect);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn monitor_start(state: State<'_, AppState>, session_id: String) -> Result<(), String> {
+    tx_for(&state, &session_id)?.send(Cmd::MonitorStart).map_err(|_| "会话已关闭".into())
+}
+
+#[tauri::command]
+async fn monitor_stop(state: State<'_, AppState>, session_id: String) -> Result<(), String> {
+    tx_for(&state, &session_id)?.send(Cmd::MonitorStop).map_err(|_| "会话已关闭".into())
+}
+
+#[tauri::command]
+async fn sftp_list(state: State<'_, AppState>, session_id: String, path: String) -> Result<ListResult, String> {
+    let tx = tx_for(&state, &session_id)?;
+    let (reply_tx, reply_rx) = oneshot::channel();
+    tx.send(Cmd::List { path, reply: reply_tx }).map_err(|_| "会话已关闭")?;
+    tokio::time::timeout(std::time::Duration::from_secs(20), reply_rx)
+        .await
+        .map_err(|_| "读取目录超时".to_string())?
+        .map_err(|_| "会话已关闭".to_string())?
+}
+
+#[tauri::command]
+async fn sftp_mkdir(state: State<'_, AppState>, session_id: String, path: String) -> Result<(), String> {
+    let tx = tx_for(&state, &session_id)?;
+    let (reply_tx, reply_rx) = oneshot::channel();
+    tx.send(Cmd::Mkdir { path, reply: reply_tx }).map_err(|_| "会话已关闭")?;
+    reply_rx.await.map_err(|_| "会话已关闭".to_string())?
+}
+
+#[tauri::command]
+async fn sftp_remove(state: State<'_, AppState>, session_id: String, path: String, is_dir: bool) -> Result<(), String> {
+    let tx = tx_for(&state, &session_id)?;
+    let (reply_tx, reply_rx) = oneshot::channel();
+    tx.send(Cmd::Remove { path, is_dir, reply: reply_tx }).map_err(|_| "会话已关闭")?;
+    reply_rx.await.map_err(|_| "会话已关闭".to_string())?
+}
+
+#[tauri::command]
+async fn sftp_download(state: State<'_, AppState>, session_id: String, remote: String, local: String) -> Result<String, String> {
+    let tx = tx_for(&state, &session_id)?;
+    let task_id = uuid::Uuid::new_v4().to_string();
+    tx.send(Cmd::Download { remote, local, task_id: task_id.clone() }).map_err(|_| "会话已关闭")?;
+    Ok(task_id)
+}
+
+#[tauri::command]
+async fn sftp_upload(state: State<'_, AppState>, session_id: String, local: String, remote: String) -> Result<String, String> {
+    let tx = tx_for(&state, &session_id)?;
+    let task_id = uuid::Uuid::new_v4().to_string();
+    tx.send(Cmd::Upload { local, remote, task_id: task_id.clone() }).map_err(|_| "会话已关闭")?;
+    Ok(task_id)
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(AppState::default())
+        .setup(|app| {
+            #[cfg(windows)]
+            {
+                if let Some(win) = app.get_webview_window("main") {
+                    // 优先亚克力；Win11 22H2+ 不支持时退回 Tabbed(Mica Alt)，再不行用 CSS 兜底
+                    let color = Some((246u8, 246u8, 248u8, 150u8));
+                    if window_vibrancy::apply_acrylic(&win, color).is_err() {
+                        let _ = window_vibrancy::apply_tabbed(&win, Some(false));
+                    }
+                }
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            list_hosts,
+            read_ssh_config,
+            save_host,
+            delete_host,
+            connect_host,
+            term_write,
+            term_resize,
+            disconnect,
+            sftp_list,
+            sftp_mkdir,
+            sftp_remove,
+            sftp_download,
+            sftp_upload,
+            monitor_start,
+            monitor_stop,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
