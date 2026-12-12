@@ -109,32 +109,22 @@ function SideMonitorPanel() {
                 ))}
               </div>
 
-              <div className="sp-dirs" title="根目录下顶层目录占用与所在文件系统可用/总量，每 30 秒扫描一次">
-                <div className="sp-proc-head sp-dir-head"><span>目录空间</span><span>可用 / 总量</span></div>
+              <div className="sp-dirs" title="根目录下顶层目录：文件夹自身大小与所在文件系统可用空间，每 30 秒扫描一次">
+                <div className="sp-proc-head sp-dir-head"><span>目录空间</span><span>大小 / 可用</span></div>
                 {st.dirs.length === 0 && <div className="side-panel-empty">目录扫描中…</div>}
-                {st.dirs.map((d) => {
-                  const pct = d.total ? (d.used / d.total) * 100 : 0;
-                  return (
-                    <div
-                      className="sp-dir-row"
-                      key={d.name}
-                      title={`${d.name} 占用 ${fmtSize(d.used)} · 所在文件系统可用 ${fmtSize(d.avail)} / 总量 ${fmtSize(d.total)}`}
-                    >
-                      <div className="sp-dir-top">
-                        <span className="sp-dir-left">
-                          <span className="sp-dir-name">{d.name}</span>
-                          <span className="sp-dir-used">{fmtSizeShort(d.used)}</span>
-                        </span>
-                        <span className="sp-dir-avail">
-                          可用 {fmtSizeShort(d.avail)} / 共 {fmtSizeShort(d.total)}
-                        </span>
-                      </div>
-                      <div className="side-bar">
-                        <div className="side-bar-fill dir" style={{ width: `${Math.min(100, pct)}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                {st.dirs.map((d) => (
+                  <div
+                    className="sp-dir-row"
+                    key={d.name}
+                    title={`${d.name} 文件夹大小 ${fmtSize(d.used)} · 所在文件系统可用 ${fmtSize(d.avail)}`}
+                  >
+                    <span className="sp-dir-name">{d.name}</span>
+                    <span className="sp-dir-nums">
+                      <span className="sp-dir-used">{fmtSizeShort(d.used)}</span>
+                      <span className="sp-dir-avail">可用 {fmtSizeShort(d.avail)}</span>
+                    </span>
+                  </div>
+                ))}
               </div>
             </>
           )}

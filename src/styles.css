@@ -839,14 +839,12 @@ tr:hover .col-act .icon-btn { opacity: 1; }
 .sp-ip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.15); flex: none; }
 .sp-ip-addr { font-family: var(--mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-ip-port { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
-.sp-dirs { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 7px; max-height: 240px; overflow-y: auto; }
-.sp-dir-row { display: flex; flex-direction: column; gap: 3px; }
-.sp-dir-row .side-bar { flex: none; width: 100%; }
-.sp-dir-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.sp-dir-left { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; }
+.sp-dirs { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.sp-dir-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .sp-dir-name { font-family: var(--mono); font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.sp-dir-used { font-size: 10.5px; color: var(--text-2); font-variant-numeric: tabular-nums; flex: none; }
-.sp-dir-avail { font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; flex: none; white-space: nowrap; }
+.sp-dir-nums { display: flex; align-items: baseline; gap: 8px; flex: none; }
+.sp-dir-used { font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sp-dir-avail { font-size: 10.5px; font-weight: 600; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sp-dir-head { grid-template-columns: 1fr auto; }
 .sp-dir-head span { white-space: nowrap; }
 .sp-proc-head, .sp-proc-row {
