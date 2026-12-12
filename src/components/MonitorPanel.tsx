@@ -40,7 +40,7 @@ export function Ring({ percent, color = "#0a84ff" }: { percent: number; color?: 
   const c = 2 * Math.PI * r;
   return (
     <svg className="ring" viewBox="0 0 64 64">
-      <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(0,0,0,0.07)" strokeWidth="6" />
+      <circle className="ring-track" cx="32" cy="32" r={r} fill="none" strokeWidth="6" />
       <circle
         cx="32"
         cy="32"

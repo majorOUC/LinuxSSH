@@ -8,6 +8,7 @@ import MonitorPanel from "./components/MonitorPanel";
 import StatusBar from "./components/StatusBar";
 import ConnectDialog from "./components/ConnectDialog";
 import SshConfigEditor from "./components/SshConfigEditor";
+import Settings from "./components/Settings";
 import { useStore } from "./store";
 import * as api from "./api";
 import { b64ToBytes, terminals } from "./util";
@@ -24,6 +25,7 @@ export default function App() {
   const { sessions, dialog, toast, split, setSplit, loadHosts, openDialog, view, sidebarWidth, setSidebarWidth, hosts, connect } = useStore();
   const mainRef = useRef<HTMLDivElement>(null);
   const [cfgOpen, setCfgOpen] = useState(false);
+  const [setOpen, setSetOpen] = useState(false);
   const defaultHosts = hosts.filter((h) => h.group === "默认分组");
   const welcomeHosts = defaultHosts.length > 0 ? defaultHosts : hosts;
 
@@ -147,7 +149,7 @@ export default function App() {
 
   return (
     <div className="app" style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}>
-      <TitleBar onOpenConfig={() => setCfgOpen(true)} />
+      <TitleBar onOpenConfig={() => setCfgOpen(true)} onOpenSettings={() => setSetOpen(true)} />
       <div className="body">
         {sessions.length > 0 && (
           <>
@@ -209,6 +211,7 @@ export default function App() {
       <StatusBar />
       {dialog && <ConnectDialog />}
       {cfgOpen && <SshConfigEditor onClose={() => setCfgOpen(false)} />}
+      {setOpen && <Settings onClose={() => setSetOpen(false)} />}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

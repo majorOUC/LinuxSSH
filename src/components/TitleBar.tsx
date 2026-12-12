@@ -9,7 +9,7 @@ import logo from "../assets/logo.png";
 const win = getCurrentWindow();
 const TX_W = 320;
 
-export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void }) {
+export default function TitleBar({ onOpenConfig, onOpenSettings }: { onOpenConfig: () => void; onOpenSettings: () => void }) {
   const { sessions, activeId, setActive, closeSession, openDialog, hosts, connect, transfers, clearTransfers } = useStore();
   const [addOpen, setAddOpen] = useState(false);
   const [addPos, setAddPos] = useState({ top: 0, left: 0 });
@@ -171,6 +171,16 @@ export default function TitleBar({ onOpenConfig }: { onOpenConfig: () => void })
         )}
 
       <div className="tb-fill" data-tauri-drag-region />
+
+      <div className="tb-switch">
+        <button className="tb-switch-btn" title="设置" onClick={onOpenSettings}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M2 4.5h6.4M12.6 4.5H14M2 11.5h2.4M8.6 11.5H14" />
+            <circle cx="10.5" cy="4.5" r="1.7" />
+            <circle cx="6.5" cy="11.5" r="1.7" />
+          </svg>
+        </button>
+      </div>
 
       <div className="tb-switch">
         <button className="tb-switch-btn" title="编辑本机 SSH Config" onClick={onOpenConfig}>
