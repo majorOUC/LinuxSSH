@@ -14,7 +14,7 @@ const OPTS: { v: ThemePref; label: string }[] = [
 ];
 
 interface UpdState {
-  kind: "idle" | "checking" | "latest" | "found" | "error";
+  kind: "idle" | "checking" | "latest" | "newer" | "found" | "error";
   tag?: string;
   url?: string;
   setup?: string;
@@ -44,7 +44,9 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       const tag = String(j.tag_name || "").replace(/^v/, "");
       const setup = (j.assets || []).find((a: { name: string }) => /setup\.exe$/i.test(a.name))
         ?.browser_download_url as string | undefined;
-      if (ver && cmpVer(tag, ver) > 0) setUpd({ kind: "found", tag, url: j.html_url, setup });
+      if (!ver) setUpd({ kind: "latest", tag });
+      else if (cmpVer(tag, ver) > 0) setUpd({ kind: "found", tag, url: j.html_url, setup });
+      else if (cmpVer(tag, ver) < 0) setUpd({ kind: "newer", tag });
       else setUpd({ kind: "latest", tag });
     } catch (e) {
       setUpd({ kind: "error", msg: String(e) });
@@ -144,6 +146,9 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         {upd.kind === "latest" && <div className="set-upd-msg ok">已是最新版本（v{upd.tag}）</div>}
+        {upd.kind === "newer" && (
+          <div className="set-upd-msg newer">当前 v{ver} 比线上公开版 v{upd.tag} 更新，属未发布的测试版，无需升级</div>
+        )}
         {upd.kind === "found" && (
           <div className="set-upd-msg found">
             <span>发现新版本 v{upd.tag}</span>
