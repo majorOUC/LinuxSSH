@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useStore } from "../store";
-import { fmtSize } from "../util";
+import { fmtSize, fmtSizeShort } from "../util";
 import { Ring, Sparkline } from "./MonitorPanel";
 
 function BarRow({ label, pct, sub, tone, detail }: { label: string; pct: number; sub: string; tone: "mem" | "swap" | "disk"; detail?: boolean }) {
@@ -110,7 +110,7 @@ function SideMonitorPanel() {
               </div>
 
               <div className="sp-dirs" title="根目录下顶层目录占用与所在文件系统可用/总量，每 30 秒扫描一次">
-                <div className="sp-proc-head"><span>目录空间（/ 下）</span><span>占用</span></div>
+                <div className="sp-proc-head sp-dir-head"><span>目录空间</span><span>可用 / 总量</span></div>
                 {st.dirs.length === 0 && <div className="side-panel-empty">目录扫描中…</div>}
                 {st.dirs.map((d) => {
                   const pct = d.total ? (d.used / d.total) * 100 : 0;
@@ -121,13 +121,17 @@ function SideMonitorPanel() {
                       title={`${d.name} 占用 ${fmtSize(d.used)} · 所在文件系统可用 ${fmtSize(d.avail)} / 总量 ${fmtSize(d.total)}`}
                     >
                       <div className="sp-dir-top">
-                        <span className="sp-dir-name">{d.name}</span>
-                        <span className="sp-dir-used">{fmtSize(d.used)}</span>
+                        <span className="sp-dir-left">
+                          <span className="sp-dir-name">{d.name}</span>
+                          <span className="sp-dir-used">{fmtSizeShort(d.used)}</span>
+                        </span>
+                        <span className="sp-dir-avail">
+                          可用 {fmtSizeShort(d.avail)} / 共 {fmtSizeShort(d.total)}
+                        </span>
                       </div>
                       <div className="side-bar">
-                        <div className="side-bar-fill disk" style={{ width: `${Math.min(100, pct)}%` }} />
+                        <div className="side-bar-fill dir" style={{ width: `${Math.min(100, pct)}%` }} />
                       </div>
-                      <div className="sp-dir-sub">可用 {fmtSize(d.avail)} / 共 {fmtSize(d.total)}</div>
                     </div>
                   );
                 })}

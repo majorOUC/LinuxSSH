@@ -26,6 +26,15 @@ export function fmtSize(n: number): string {
   return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
+/** 紧凑尺寸：去空格、去尾零、单位缩写（53.80 GB → 53.8G），用于窄侧栏单行排版 */
+export function fmtSizeShort(n: number): string {
+  return fmtSize(n)
+    .replace(" ", "")
+    .replace(/(\.\d*?)0+([KMGT]?B)$/, "$1$2")
+    .replace(/\.([KMGT]?B)$/, "$1")
+    .replace(/([KMGT])B$/, "$1");
+}
+
 export function fmtTime(ts: number): string {
   if (!ts) return "—";
   const d = new Date(ts * 1000);
