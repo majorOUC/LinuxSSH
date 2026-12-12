@@ -2,6 +2,19 @@
 
 一款 macOS 设计风格的 SSH 远程服务器管理工具（Windows 优先），对标 FinalShell 的核心能力：
 **上终端 + 下文件** 的经典分屏布局，配合磨砂侧栏、深色沉浸终端与克制的苹果风视觉。
+当前版本 **v0.4.0**：设置中心（外观 / 连接管理 / 检查更新）、完整暗色主题、环形 CPU 监控。
+
+## 界面预览
+
+| 明亮 | 黑暗 |
+| --- | --- |
+| ![明亮主界面](https://aka.doubaocdn.com/s/T5n59LC1bC) | ![黑暗主界面](https://aka.doubaocdn.com/s/A4WRpjULEv) |
+
+设置中心：外观三档、连接管理（改名 / 删除）、应用内检查更新：
+
+![设置中心](https://aka.doubaocdn.com/s/AT8YGrCYk2)
+
+> 预览图为真实前端代码渲染（演示数据），非真机截屏。
 
 ## 技术栈
 
@@ -21,23 +34,41 @@
 
 要求 Windows 10/11 x64；WebView2 运行时 Win11 自带、Win10 通常随 Edge 已安装，缺失时安装包会联网补装。
 未签名二进制可能触发 SmartScreen 提示（更多信息 → 仍要运行）。
+覆盖升级不影响连接、凭据与界面偏好；也可在应用内「设置 → 更新」检查新版本。
 
-## 功能（v0.1）
+## 功能（v0.4）
 
-- 主机分组管理、搜索、密码/私钥认证、记住密码
-- **新建连接时自动读取 `~/.ssh/config`**：单条填表 / 一键全部导入（支持 Include、~ 展开）
-- 初始页居中展示默认分组主机 + 新建连接；连接后设备切换收进顶栏下拉
-- 终端（xterm-256color、常亮光标、断线提示与重连）
-- SFTP：目录浏览/面包屑、上传（按钮/拖拽）、下载、新建文件夹、删除；
+### 连接与终端
+
+- 主机管理、搜索、密码/私钥认证、记住密码；同地址连接自动去重
+- **新建连接时自动读取 `~/.ssh/config`**：单条填表 / 一键全部导入（支持 Include、~ 展开）；另有 ssh config 可视化编辑器
+- **顶栏终端多标签**：同主机开新终端、跨主机切换、"+"菜单新建连接；标签标题随改名同步
+- 终端（xterm-256color、常亮光标、断线提示与重连）；复制粘贴全套键位：
+  Ctrl+Shift+C/V、Ctrl+C 有选区复制否则 SIGINT、Ctrl+V / 右键 / Shift+Insert 粘贴、Ctrl+Insert 复制
+
+### 文件与传输
+
+- SFTP：目录浏览/面包屑、上传（按钮/拖拽）、下载、**文件夹递归下载**、新建文件夹、删除；
   完整列：名称/大小/类型/修改时间/权限(rwx)/用户(组)；文件图标按类型着色
-- **传输记录面板**：顶栏右上按钮 + 进行中徽标，进度/已完成/失败留痕，可清除
-- **服务器监控**（免 agent）：左侧栏监控/系统信息双页签 + 进程列表（CPU 热力着色），
-  CPU 大数字与曲线、内存/交换/磁盘语义配色占用条（含已用/总量）、网络速率双曲线、负载；
-  侧栏宽度可拖拽；另有完整监控页（大曲线 + 进程表）；2 秒采样；
-  复用 SSH 连接跑持久采集循环（/proc + df + ps + uname），状态栏常驻迷你 CPU
-- 状态栏：连接延迟、传输进度
+- **传输记录面板**：实时速度（指数平滑防抖）、进度、**任务取消**、已完成/失败留痕，可清除
+
+### 监控（免 agent）
+
+- 侧栏监控/系统信息双页签 + 进程列表（CPU 热力着色）；**CPU 环形仪表 + 趋势曲线**
+- 内存/交换/磁盘语义配色占用条（含已用/总量）、网络速率双曲线、负载；系统信息大字号宽松排版
+- **按主机常驻采样**：切换标签不重置曲线；2 秒采样；复用 SSH 连接跑持久采集循环（/proc + df + ps + uname）
+- 完整监控页（大曲线 + 进程表）；侧栏宽度可拖拽；状态栏常驻迷你 CPU 与连接延迟
+
+### 设置中心（v0.4 新增）
+
+- **外观**：跟随系统 / 明亮 / 黑暗三档，立即生效并本机保存；完整暗色主题覆写全部组件
+- **连接管理**：查看已存连接、行内改名（回车保存/Esc 取消）、二次确认删除（清凭据并断开在线会话）
+- **检查更新**：比对 GitHub Releases，三态提示；发现新版一键跳转安装包下载 / Release 页面
+
+### 视觉
+
+- 暖纸白底 + 语义多色仪表盘、三级字阶、发丝线分隔、指数缓动、reduced-motion 与键盘焦点环
 - 右侧两段布局：终端 / 文件管理，分隔线可拖拽
-- 视觉：暖纸白底 + 语义多色仪表盘、三级字阶、发丝线分隔、指数缓动、reduced-motion 与键盘焦点环
 
 规划中：命令片段、端口转发、跳板机（ProxyJump）、⌘K 命令面板、macOS 适配。
 
@@ -49,12 +80,20 @@ npm run tauri dev    # 开发模式（需要 Rust MSVC 工具链 + VS Build Tool
 npm run tauri build  # 打包 NSIS 安装包
 ```
 
+Linux 交叉编译 Windows 包（本仓库 Release 产物的构建方式）：
+
+```bash
+npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc
+```
+
 ## 目录结构
 
 ```
 src/                  React 前端
-  components/         TitleBar / Sidebar / TerminalArea / FilePanel / StatusBar / ConnectDialog
-  store.ts            Zustand 状态
+  components/         TitleBar / Sidebar / TerminalArea / FilePanel / StatusBar /
+                      ConnectDialog / SshConfigEditor / MonitorPanel / Settings
+  store.ts            Zustand 状态（会话/传输/按主机监控）
+  theme.ts            主题偏好（跟随系统/明亮/黑暗）
   api.ts              Tauri invoke 封装
 src-tauri/
   src/main.rs         Tauri 命令层（主机 CRUD、连接、终端、SFTP、监控）
@@ -69,7 +108,7 @@ src-tauri/
 - 主机列表：`%APPDATA%\LinuxSSH\hosts.json`
 - 主机密钥指纹：`%APPDATA%\LinuxSSH\known_hosts.json`
 - 密码：Windows 凭据管理器（服务名 `LinuxSSH`）
-- 界面偏好与 WebView2 缓存：`%LOCALAPPDATA%\com.linuxssh.app\`
+- 界面偏好（主题/侧栏宽度）与 WebView2 缓存：`%LOCALAPPDATA%\com.linuxssh.app\`
 
 ## 许可
 
