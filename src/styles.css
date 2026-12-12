@@ -1216,8 +1216,23 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 .tb-newterm:disabled { opacity: 0.45; }
 
 /* ---------- 设置弹窗 ---------- */
-.settings-modal { width: 380px; }
+.settings-modal { width: 440px; }
 .set-hint { font-size: 11.5px; color: var(--text-3); margin-top: 10px; line-height: 1.7; }
+.set-section { font-size: 11px; font-weight: 600; color: var(--text-3); margin: 16px 0 8px; letter-spacing: 0.3px; }
+.set-hosts { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.set-host-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.03); }
+.set-host-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.set-host-name { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-host-addr { font-size: 10.5px; color: var(--text-3); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-rename-input { flex: 1; min-width: 0; border: 1px solid var(--accent); background: var(--card); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 12.5px; color: var(--text); outline: none; }
+.set-empty { font-size: 11.5px; color: var(--text-3); padding: 6px 2px; }
+.set-upd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.set-ver { font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+.set-upd-msg { font-size: 11.5px; margin-top: 8px; padding: 7px 10px; border-radius: 8px; }
+.set-upd-msg.ok { background: rgba(48, 209, 88, 0.12); color: var(--green); }
+.set-upd-msg.found { background: var(--accent-soft); color: var(--accent); display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.set-upd-msg.err { background: rgba(255, 69, 58, 0.1); color: var(--red); }
+.set-upd-btns { display: flex; gap: 8px; }
 
 /* ---------- 暗色主题 ---------- */
 [data-theme="dark"] {
@@ -1269,5 +1284,6 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 [data-theme="dark"] .cfg-badge.warn { color: #ffb340; }
 [data-theme="dark"] .cfg-badge.done { color: #30d158; }
 [data-theme="dark"] .ring-track { stroke: rgba(255, 255, 255, 0.14); }
+[data-theme="dark"] .set-host-row { background: rgba(255, 255, 255, 0.06); }
 [data-theme="dark"] ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); background-clip: content-box; }
 [data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.34); background-clip: content-box; }

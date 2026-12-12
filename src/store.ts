@@ -107,7 +107,9 @@ export const useStore = create<Store>((set, get) => ({
       const hosts = [...s.hosts];
       if (idx >= 0) hosts[idx] = saved;
       else hosts.push(saved);
-      return { hosts };
+      // 改名后同步已开会话的标签标题
+      const sessions = s.sessions.map((x) => (x.hostId === saved.id ? { ...x, title: saved.name } : x));
+      return { hosts, sessions };
     });
     return saved;
   },

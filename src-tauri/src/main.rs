@@ -233,6 +233,7 @@ async fn sftp_upload(state: State<'_, AppState>, session_id: String, local: Stri
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .setup(|app| {
             #[cfg(windows)]
