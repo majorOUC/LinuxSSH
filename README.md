@@ -4,11 +4,13 @@
 **上终端 + 下文件** 的经典分屏布局，配合磨砂侧栏、深色沉浸终端与克制的苹果风视觉。
 当前版本 **v0.4.0**：设置中心（外观 / 连接管理 / 检查更新）、完整暗色主题、环形 CPU 监控。
 
+**产品主页**：<https://majorouc.github.io/LinuxSSH/>（GitHub Pages）
+
 ## 界面预览
 
 | 明亮 | 黑暗 |
 | --- | --- |
-| ![明亮主界面](https://aka.doubaocdn.com/s/T5n59LC1bC) | ![黑暗主界面](https://aka.doubaocdn.com/s/A4WRpjULEv) |
+| ![明亮主界面](https://aka.doubaocdn.com/s/4wWnA8pm88) | ![黑暗主界面](https://aka.doubaocdn.com/s/A4WRpjULEv) |
 
 设置中心：外观三档、连接管理（改名 / 删除）、应用内检查更新：
 
