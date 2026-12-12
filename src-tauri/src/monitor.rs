@@ -1,5 +1,6 @@
 //! 服务器监控：持久 exec 通道跑采集循环，按标记切块解析 /proc 数据
 use serde::Serialize;
+use std::collections::HashMap;
 use std::time::Instant;
 
 pub const MARKER: &str = "<<<LINUXSSH>>>";
@@ -18,6 +19,8 @@ pub const MON_SCRIPT: &str = concat!(
     "echo \"K:$(uname -r)\"; echo \"H:$(hostname)\"; ",
     "echo \"I:$(hostname -I 2>/dev/null | cut -d' ' -f1)\"; ",
     "ps -eo pid,comm,pcpu,pmem --sort=-pcpu 2>/dev/null | head -9; ",
+    "for p in $(ps -eo pid --sort=-pcpu 2>/dev/null | head -9 | tail -8); do ",
+    "echo \"P:$p:$(sed 's/.*) //' /proc/$p/stat 2>/dev/null | awk '{print $12+$13}')\"; done; ",
     "i=$((i+1)); if [ $((i%15)) -eq 1 ]; then ",
     "{ for d in /*/; do case \"$d\" in /proc/|/sys/|/dev/|/run/) continue;; esac; ",
     "u=$(du -xsk \"$d\" 2>/dev/null | cut -f1); set -- $(df -Pk \"$d\" 2>/dev/null | tail -1); ",
@@ -72,6 +75,7 @@ pub struct MonState {
     prev_cpu: Option<(u64, u64)>,        // (total, idle)
     prev_net: Option<(u64, u64, Instant)>, // (rx, tx, at)
     last_dirs: Vec<DirUsage>,            // 目录扫描间隔长，块间沿用上次结果
+    prev_procs: HashMap<u32, (u64, Instant)>, // pid → (utime+stime ticks, at)，瞬时 CPU 差值
 }
 
 impl MonState {
@@ -80,6 +84,7 @@ impl MonState {
         self.prev_cpu = None;
         self.prev_net = None;
         self.last_dirs.clear();
+        self.prev_procs.clear();
     }
 
     /// 喂入通道字节，返回本次解析出的完整采样
@@ -121,12 +126,22 @@ impl MonState {
         let mut swap_total = 0u64;
         let mut swap_free = 0u64;
         let mut procs: Vec<ProcInfo> = Vec::new();
+        let mut proc_ticks: HashMap<u32, u64> = HashMap::new();
         let mut dirs: Vec<DirUsage> = Vec::new();
         let mut have_cpu_line = false;
 
         for line in block.lines() {
             let line = line.trim();
             if line.is_empty() {
+                continue;
+            }
+            // 进程 CPU ticks 行：P:pid:utime+stime
+            if let Some(rest) = line.strip_prefix("P:") {
+                if let Some((pid, ticks)) = rest.split_once(':') {
+                    if let (Ok(pid), Ok(ticks)) = (pid.parse::<u32>(), ticks.parse::<u64>()) {
+                        proc_ticks.insert(pid, ticks);
+                    }
+                }
                 continue;
             }
             // 目录空间行：D:/name/\tused_kb\tavail_kb\ttotal_kb
@@ -288,6 +303,26 @@ impl MonState {
         }
         let mem_used = mem_total.saturating_sub(mem_avail);
 
+        // 瞬时 CPU：两次采样间 utime+stime 差值 ÷ 时长 ÷ USER_HZ(100)，与 top 同口径；
+        // 首帧无历史记 0，下一帧起正常；多核进程可超 100%；BusyBox 无 --sort 时回退 ps 均值
+        let now = Instant::now();
+        if !proc_ticks.is_empty() {
+            for p in procs.iter_mut() {
+                if let (Some(&ticks), Some(&(pt, at))) = (proc_ticks.get(&p.pid), self.prev_procs.get(&p.pid)) {
+                    let secs = now.duration_since(at).as_secs_f64().max(0.5);
+                    let d = ticks.saturating_sub(pt) as f64;
+                    p.cpu = ((d / 100.0 / secs) * 100.0).max(0.0);
+                    p.cpu = (p.cpu * 10.0).round() / 10.0;
+                } else {
+                    p.cpu = 0.0;
+                }
+            }
+            self.prev_procs = proc_ticks
+                .into_iter()
+                .map(|(pid, t)| (pid, (t, now)))
+                .collect();
+            procs.sort_by(|a, b| b.cpu.partial_cmp(&a.cpu).unwrap_or(std::cmp::Ordering::Equal));
+        }
         procs.truncate(8);
 
         if dirs.is_empty() {
