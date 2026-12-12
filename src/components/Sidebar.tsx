@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { fmtSize } from "../util";
-import { Sparkline } from "./MonitorPanel";
+import { Ring, Sparkline } from "./MonitorPanel";
 
 function BarRow({ label, pct, sub, tone, detail }: { label: string; pct: number; sub: string; tone: "mem" | "swap" | "disk"; detail?: boolean }) {
   return (
@@ -67,12 +67,12 @@ function SideMonitorPanel() {
 
           {st && tab === "mon" && (
             <>
-              <div className="sp-cpu">
-                <div className="sp-cpu-top">
-                  <span>CPU</span>
-                  <b>{st.cpu.toFixed(1)}%</b>
+              <div className="sp-cpu-ring">
+                <Ring percent={st.cpu} />
+                <div className="sp-cpu-trend">
+                  <span className="sp-label">CPU</span>
+                  <Sparkline data={m!.cpuHist} max={100} color="#0a84ff" id="sp-cpu" />
                 </div>
-                <Sparkline data={m!.cpuHist} max={100} color="#0a84ff" id="sp-cpu" />
               </div>
               <BarRow label="内存" pct={memPct} sub={`${fmtSize(st.mem_used)} / ${fmtSize(st.mem_total)}`} tone="mem" detail />
               {st.swap_total > 0 && (
