@@ -19,9 +19,9 @@ pub const MON_SCRIPT: &str = concat!(
     "echo \"I:$(hostname -I 2>/dev/null | cut -d' ' -f1)\"; ",
     "ps -eo pid,comm,pcpu,pmem --sort=-pcpu 2>/dev/null | head -9; ",
     "i=$((i+1)); if [ $((i%15)) -eq 1 ]; then ",
-    "for d in /*/; do case \"$d\" in /proc/|/sys/|/dev/|/run/) continue;; esac; ",
+    "{ for d in /*/; do case \"$d\" in /proc/|/sys/|/dev/|/run/) continue;; esac; ",
     "u=$(du -xsk \"$d\" 2>/dev/null | cut -f1); set -- $(df -Pk \"$d\" 2>/dev/null | tail -1); ",
-    "printf 'D:%s\\t%s\\t%s\\t%s\\n' \"$d\" \"${u:-0}\" \"$4\" \"$2\"; done | head -12; ",
+    "printf 'D:%s\\t%s\\t%s\\t%s\\n' \"$d\" \"${u:-0}\" \"$4\" \"$2\"; done | head -12; } & ",
     "fi; ",
     "sleep 2; done"
 );
