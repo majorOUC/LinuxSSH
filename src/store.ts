@@ -115,15 +115,26 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async deleteHost(id) {
+    // 先断开该主机的在线会话，避免后端 SSH 通道与监控残留
+    const sess = get().sessions.filter((x) => x.hostId === id);
+    await Promise.all(sess.map((x) => api.disconnect(x.id).catch(() => {})));
     await api.deleteHost(id);
-    set((s) => ({
-      hosts: s.hosts.filter((h) => h.id !== id),
-      sessions: s.sessions.filter((x) => x.hostId !== id),
-      activeId:
-        s.sessions.find((x) => x.id === s.activeId)?.hostId === id
-          ? (s.sessions.find((x) => x.hostId !== id)?.id ?? null)
+    set((s) => {
+      const sessions = s.sessions.filter((x) => x.hostId !== id);
+      const files = { ...s.files };
+      sess.forEach((x) => delete files[x.id]);
+      const monitor = { ...s.monitor };
+      delete monitor[id];
+      return {
+        hosts: s.hosts.filter((h) => h.id !== id),
+        sessions,
+        files,
+        monitor,
+        activeId: sess.some((x) => x.id === s.activeId)
+          ? (sessions[sessions.length - 1]?.id ?? null)
           : s.activeId,
-    }));
+      };
+    });
   },
 
   async connect(hostId, password, reuse = true) {

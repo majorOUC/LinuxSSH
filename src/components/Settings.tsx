@@ -22,12 +22,13 @@ interface UpdState {
 }
 
 export default function Settings({ onClose }: { onClose: () => void }) {
-  const { hosts, saveHost, showToast } = useStore();
+  const { hosts, saveHost, deleteHost, showToast } = useStore();
   const [pref, setPref] = useState<ThemePref>(getThemePref());
   const [ver, setVer] = useState("");
   const [upd, setUpd] = useState<UpdState>({ kind: "idle" });
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [delId, setDelId] = useState<string | null>(null);
 
   useEffect(() => {
     getVersion().then(setVer).catch(() => setVer(""));
@@ -65,6 +66,16 @@ export default function Settings({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const commitDelete = async (h: Host) => {
+    setDelId(null);
+    try {
+      await deleteHost(h.id);
+      showToast(`已删除「${h.name}」`);
+    } catch (e) {
+      showToast(String(e));
+    }
+  };
+
   return (
     <div
       className="modal-mask"
@@ -97,7 +108,13 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           {hosts.length === 0 && <div className="set-empty">还没有连接，可在首页“新建连接”添加</div>}
           {hosts.map((h) => (
             <div className="set-host-row" key={h.id}>
-              {editId === h.id ? (
+              {delId === h.id ? (
+                <>
+                  <span className="set-del-tip">删除「{h.name}」？凭据一并清除</span>
+                  <button className="btn-mini danger" onClick={() => commitDelete(h)}>删除</button>
+                  <button className="btn-mini" onClick={() => setDelId(null)}>取消</button>
+                </>
+              ) : editId === h.id ? (
                 <>
                   <input
                     className="set-rename-input"
@@ -131,12 +148,20 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                       <path d="M9.8 3.8l2.4 2.4" />
                     </svg>
                   </button>
+                  <button className="icon-btn danger" title="删除连接" onClick={() => setDelId(h.id)}>
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+                      <path d="M2.8 4.2h10.4" />
+                      <path d="M6.2 4.2V2.6h3.6v1.6" />
+                      <path d="M4.4 4.2l.5 9.2h6.2l.5-9.2" />
+                      <path d="M6.6 6.6v4.4M9.4 6.6v4.4" />
+                    </svg>
+                  </button>
                 </>
               )}
             </div>
           ))}
         </div>
-        <div className="set-hint">改名只影响显示名称与标签标题，地址、凭据保持不变。</div>
+        <div className="set-hint">改名只影响显示名称与标签标题；删除会清除该连接与已存凭据，并断开它的在线会话。</div>
 
         <div className="set-section">更新</div>
         <div className="set-upd">
