@@ -90,6 +90,13 @@ export interface ProcInfo {
   mem: number;
 }
 
+export interface DirUsage {
+  name: string;
+  used: number;
+  avail: number;
+  total: number;
+}
+
 export interface MonitorStats {
   cpu: number;
   mem_used: number;
@@ -109,6 +116,7 @@ export interface MonitorStats {
   hostname: string;
   ip: string;
   procs: ProcInfo[];
+  dirs: DirUsage[];
 }
 
 export interface MonitorStatsPayload {

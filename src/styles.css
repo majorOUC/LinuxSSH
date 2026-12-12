@@ -834,6 +834,17 @@ tr:hover .col-act .icon-btn { opacity: 1; }
 .sp-sys-row > span { color: var(--text-3); width: 48px; flex-shrink: 0; }
 .sp-sys-row > b { font-weight: 500; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-procs { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.sp-conn-ip { display: flex; align-items: center; gap: 6px; padding: 2px 2px 8px; }
+.sp-ip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.15); flex: none; }
+.sp-ip-addr { font-family: var(--mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-ip-port { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+.sp-dirs { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 7px; max-height: 240px; overflow-y: auto; }
+.sp-dir-row { display: flex; flex-direction: column; gap: 3px; }
+.sp-dir-row .side-bar { flex: none; width: 100%; }
+.sp-dir-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sp-dir-name { font-family: var(--mono); font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-dir-used { font-size: 10.5px; color: var(--text-2); font-variant-numeric: tabular-nums; flex: none; }
+.sp-dir-sub { font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .sp-proc-head, .sp-proc-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 42px 42px;

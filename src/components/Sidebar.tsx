@@ -28,9 +28,10 @@ function fmtUptime(sec: number): string {
 }
 
 function SideMonitorPanel() {
-  const { sessions, activeId, monitor, monCollapsed, toggleMonCollapsed, setView } = useStore();
+  const { sessions, activeId, hosts, monitor, monCollapsed, toggleMonCollapsed, setView } = useStore();
   const [tab, setTab] = useState<"mon" | "sys">("mon");
   const active = sessions.find((s) => s.id === activeId);
+  const host = hosts.find((h) => h.id === active?.hostId);
   const m = active ? monitor[active.hostId] : undefined;
   if (!active?.connected) return null;
   const st = m?.stats;
@@ -67,6 +68,11 @@ function SideMonitorPanel() {
 
           {st && tab === "mon" && (
             <>
+              <div className="sp-conn-ip" title={`当前连接地址${host ? ` · ${host.username}@${host.host}:${host.port}` : ""}`}>
+                <span className="sp-ip-dot" />
+                <span className="sp-ip-addr">{host?.host || st.ip || "—"}</span>
+                {host && host.port !== 22 && <span className="sp-ip-port">:{host.port}</span>}
+              </div>
               <div className="sp-cpu-ring">
                 <Ring percent={st.cpu} />
                 <div className="sp-cpu-trend">
@@ -92,15 +98,39 @@ function SideMonitorPanel() {
               <div className="sp-load">负载 {st.load1.toFixed(2)} / {st.load5.toFixed(2)} / {st.load15.toFixed(2)}</div>
 
               <div className="sp-procs">
-                <div className="sp-proc-head"><span>进程（按 CPU）</span><span>CPU</span><span>内存</span></div>
+                <div className="sp-proc-head"><span>进程（按 CPU · 前 5）</span><span>CPU</span><span>内存</span></div>
                 {st.procs.length === 0 && <div className="side-panel-empty">服务器未提供进程数据</div>}
-                {st.procs.map((p) => (
+                {st.procs.slice(0, 5).map((p) => (
                   <div className="sp-proc-row" key={p.pid} title={`PID ${p.pid} · CPU ${p.cpu.toFixed(1)}% · 内存 ${p.mem.toFixed(1)}%`}>
                     <span className="sp-proc-name">{p.name}</span>
                     <span className={`sp-proc-num ${p.cpu >= 100 ? "hot" : p.cpu >= 30 ? "warm" : ""}`}>{p.cpu.toFixed(1)}%</span>
                     <span className="sp-proc-num">{p.mem.toFixed(1)}%</span>
                   </div>
                 ))}
+              </div>
+
+              <div className="sp-dirs" title="根目录下顶层目录占用与所在文件系统可用/总量，每 30 秒扫描一次">
+                <div className="sp-proc-head"><span>目录空间（/ 下）</span><span>占用</span></div>
+                {st.dirs.length === 0 && <div className="side-panel-empty">目录扫描中…</div>}
+                {st.dirs.map((d) => {
+                  const pct = d.total ? (d.used / d.total) * 100 : 0;
+                  return (
+                    <div
+                      className="sp-dir-row"
+                      key={d.name}
+                      title={`${d.name} 占用 ${fmtSize(d.used)} · 所在文件系统可用 ${fmtSize(d.avail)} / 总量 ${fmtSize(d.total)}`}
+                    >
+                      <div className="sp-dir-top">
+                        <span className="sp-dir-name">{d.name}</span>
+                        <span className="sp-dir-used">{fmtSize(d.used)}</span>
+                      </div>
+                      <div className="side-bar">
+                        <div className="side-bar-fill disk" style={{ width: `${Math.min(100, pct)}%` }} />
+                      </div>
+                      <div className="sp-dir-sub">可用 {fmtSize(d.avail)} / 共 {fmtSize(d.total)}</div>
+                    </div>
+                  );
+                })}
               </div>
             </>
           )}

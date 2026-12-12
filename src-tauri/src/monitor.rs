@@ -5,8 +5,9 @@ use std::time::Instant;
 pub const MARKER: &str = "<<<LINUXSSH>>>";
 
 /// 采集循环：每 2 秒输出一个标记块；兼容常见 Linux（BusyBox 下 ps 部分自动缺省）
+/// 目录空间（du）较重，每 15 轮（约 30 秒）扫一次，D: 行随块输出
 pub const MON_SCRIPT: &str = concat!(
-    "while :; do echo '<<<LINUXSSH>>>'; ",
+    "i=0; while :; do echo '<<<LINUXSSH>>>'; ",
     "head -1 /proc/stat; ",
     "grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree):' /proc/meminfo; ",
     "cat /proc/net/dev; ",
@@ -17,6 +18,11 @@ pub const MON_SCRIPT: &str = concat!(
     "echo \"K:$(uname -r)\"; echo \"H:$(hostname)\"; ",
     "echo \"I:$(hostname -I 2>/dev/null | cut -d' ' -f1)\"; ",
     "ps -eo pid,comm,pcpu,pmem --sort=-pcpu 2>/dev/null | head -9; ",
+    "i=$((i+1)); if [ $((i%15)) -eq 1 ]; then ",
+    "for d in /*/; do case \"$d\" in /proc/|/sys/|/dev/|/run/) continue;; esac; ",
+    "u=$(du -xsk \"$d\" 2>/dev/null | cut -f1); set -- $(df -Pk \"$d\" 2>/dev/null | tail -1); ",
+    "printf 'D:%s\\t%s\\t%s\\t%s\\n' \"$d\" \"${u:-0}\" \"$4\" \"$2\"; done | head -12; ",
+    "fi; ",
     "sleep 2; done"
 );
 
@@ -26,6 +32,15 @@ pub struct ProcInfo {
     pub name: String,
     pub cpu: f64,
     pub mem: f64,
+}
+
+/// 根目录下顶层目录：自身占用 + 所在文件系统可用/总量
+#[derive(Debug, Clone, Serialize)]
+pub struct DirUsage {
+    pub name: String,
+    pub used: u64,
+    pub avail: u64,
+    pub total: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -48,6 +63,7 @@ pub struct MonitorStats {
     pub hostname: String,
     pub ip: String,
     pub procs: Vec<ProcInfo>,
+    pub dirs: Vec<DirUsage>,
 }
 
 #[derive(Default)]
@@ -55,6 +71,7 @@ pub struct MonState {
     buf: String,
     prev_cpu: Option<(u64, u64)>,        // (total, idle)
     prev_net: Option<(u64, u64, Instant)>, // (rx, tx, at)
+    last_dirs: Vec<DirUsage>,            // 目录扫描间隔长，块间沿用上次结果
 }
 
 impl MonState {
@@ -62,6 +79,7 @@ impl MonState {
         self.buf.clear();
         self.prev_cpu = None;
         self.prev_net = None;
+        self.last_dirs.clear();
     }
 
     /// 喂入通道字节，返回本次解析出的完整采样
@@ -103,11 +121,31 @@ impl MonState {
         let mut swap_total = 0u64;
         let mut swap_free = 0u64;
         let mut procs: Vec<ProcInfo> = Vec::new();
+        let mut dirs: Vec<DirUsage> = Vec::new();
         let mut have_cpu_line = false;
 
         for line in block.lines() {
             let line = line.trim();
             if line.is_empty() {
+                continue;
+            }
+            // 目录空间行：D:/name/\tused_kb\tavail_kb\ttotal_kb
+            if let Some(rest) = line.strip_prefix("D:") {
+                let p: Vec<&str> = rest.split('\t').collect();
+                if p.len() == 4 {
+                    if let (Ok(u), Ok(a), Ok(t)) = (
+                        p[1].parse::<u64>(),
+                        p[2].parse::<u64>(),
+                        p[3].parse::<u64>(),
+                    ) {
+                        dirs.push(DirUsage {
+                            name: p[0].trim_end_matches('/').to_string(),
+                            used: u * 1024,
+                            avail: a * 1024,
+                            total: t * 1024,
+                        });
+                    }
+                }
                 continue;
             }
             // 带标签的系统信息行
@@ -252,6 +290,13 @@ impl MonState {
 
         procs.truncate(8);
 
+        if dirs.is_empty() {
+            dirs = self.last_dirs.clone();
+        } else {
+            dirs.sort_by(|a, b| b.used.cmp(&a.used));
+            self.last_dirs = dirs.clone();
+        }
+
         Some(MonitorStats {
             cpu: (cpu * 10.0).round() / 10.0,
             mem_used,
@@ -271,6 +316,7 @@ impl MonState {
             hostname,
             ip,
             procs,
+            dirs,
         })
     }
 }
