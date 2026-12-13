@@ -230,6 +230,77 @@ async fn sftp_upload(state: State<'_, AppState>, session_id: String, local: Stri
     Ok(task_id)
 }
 
+#[tauri::command]
+async fn check_update() -> Result<Value, String> {
+    let resp = reqwest::Client::builder()
+        .user_agent("LinuxSSH-update-check")
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?
+        .get("https://api.github.com/repos/majorOUC/LinuxSSH/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| format!("网络请求失败：{e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    let j: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let setup = j["assets"]
+        .as_array()
+        .and_then(|a| {
+            a.iter()
+                .find(|x| x["name"].as_str().map(|n| n.ends_with("setup.exe")).unwrap_or(false))
+        })
+        .and_then(|x| x["browser_download_url"].as_str())
+        .map(|s| s.to_string());
+    Ok(json!({ "tag_name": j["tag_name"], "html_url": j["html_url"], "setup": setup }))
+}
+
+#[tauri::command]
+async fn download_update(app: AppHandle, url: String, name: String) -> Result<String, String> {
+    use tauri::Emitter;
+    use tokio::io::AsyncWriteExt;
+    let dir = std::env::temp_dir().join("LinuxSSH-update");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dest = dir.join(&name);
+    let resp = reqwest::Client::new()
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("下载失败：{e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("下载失败：HTTP {}", resp.status()));
+    }
+    let total = resp.content_length().unwrap_or(0);
+    let mut got: u64 = 0;
+    let mut last_emit: u64 = 0;
+    let mut file = tokio::fs::File::create(&dest).await.map_err(|e| e.to_string())?;
+    let mut resp = resp;
+    while let Some(chunk) = resp.chunk().await.map_err(|e| format!("下载中断：{e}"))? {
+        file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        got += chunk.len() as u64;
+        if got - last_emit > 262_144 {
+            last_emit = got;
+            let _ = app.emit("update:progress", json!({ "transferred": got, "total": total }));
+        }
+    }
+    file.flush().await.map_err(|e| e.to_string())?;
+    let _ = app.emit("update:progress", json!({ "transferred": got, "total": total }));
+    Ok(dest.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle, path: String) -> Result<(), String> {
+    // 静默安装：安装器钩子会先卸载旧版（保留 APPDATA 配置），装完自动拉起新版
+    std::process::Command::new(&path)
+        .arg("/S")
+        .spawn()
+        .map_err(|e| format!("启动安装器失败：{e}"))?;
+    app.exit(0);
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -267,6 +338,9 @@ fn main() {
             sftp_upload,
             monitor_start,
             monitor_stop,
+            download_update,
+            install_update,
+            check_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

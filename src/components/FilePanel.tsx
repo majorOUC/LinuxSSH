@@ -49,7 +49,32 @@ export default function FilePanel() {
   const [mkdirName, setMkdirName] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [treeOpen, setTreeOpen] = useState(() => localStorage.getItem("linuxssh.filetree") !== "0");
+  const [treeW, setTreeW] = useState(() => {
+    const w = Number(localStorage.getItem("linuxssh.filetreeW"));
+    return w >= 150 && w <= 420 ? w : 216;
+  });
   const mkdirRef = useRef<HTMLInputElement>(null);
+
+  const startTreeDrag = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = treeW;
+    const move = (ev: MouseEvent) => {
+      const w = Math.min(420, Math.max(150, startW + ev.clientX - startX));
+      setTreeW(w);
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      document.body.classList.remove("resizing-h");
+      localStorage.setItem("linuxssh.filetreeW", String(treeWRef.current));
+    };
+    document.body.classList.add("resizing-h");
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
+  const treeWRef = useRef(treeW);
+  treeWRef.current = treeW;
 
   // 拖拽上传：webview 级事件，拿真实本地路径
   useEffect(() => {
@@ -229,7 +254,14 @@ export default function FilePanel() {
       )}
 
       <div className="files-body">
-        {treeOpen && <FileTree sid={sid} currentPath={fs.path} onNavigate={goto} />}
+        {treeOpen && (
+          <>
+            <FileTree sid={sid} currentPath={fs.path} onNavigate={goto} width={treeW} />
+            <div className="ft-grip" title="拖拽调整目录树宽度" onMouseDown={startTreeDrag}>
+              <div className="ft-grip-line" />
+            </div>
+          </>
+        )}
         <div className="files-scroll">
         {fs.loading && <div className="files-hint">加载中…</div>}
         {fs.error && (

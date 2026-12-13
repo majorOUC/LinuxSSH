@@ -16,10 +16,12 @@ export default function FileTree({
   sid,
   currentPath,
   onNavigate,
+  width,
 }: {
   sid: string;
   currentPath: string;
   onNavigate: (p: string) => void;
+  width: number;
 }) {
   const [nodes, setNodes] = useState<Record<string, Node>>({});
   const ref = useRef(nodes);
@@ -128,7 +130,7 @@ export default function FileTree({
   };
 
   return (
-    <div className="file-tree">
+    <div className="file-tree" style={{ width }}>
       {renderNode("/", 0)}
     </div>
   );

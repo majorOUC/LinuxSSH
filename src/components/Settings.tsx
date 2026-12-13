@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { listen } from "@tauri-apps/api/event";
 import { useStore } from "../store";
+import * as api from "../api";
 import { getThemePref, setThemePref, type ThemePref } from "../theme";
 import { cmpVer } from "../util";
 import type { Host } from "../types";
 
-const REPO = "majorOUC/LinuxSSH";
 const OPTS: { v: ThemePref; label: string }[] = [
   { v: "system", label: "跟随系统" },
   { v: "light", label: "明亮" },
@@ -14,11 +14,14 @@ const OPTS: { v: ThemePref; label: string }[] = [
 ];
 
 interface UpdState {
-  kind: "idle" | "checking" | "latest" | "newer" | "found" | "error";
+  kind: "idle" | "checking" | "latest" | "newer" | "found" | "downloading" | "ready" | "error";
   tag?: string;
   url?: string;
   setup?: string;
   msg?: string;
+  got?: number;
+  total?: number;
+  path?: string;
 }
 
 export default function Settings({ onClose }: { onClose: () => void }) {
@@ -37,19 +40,33 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const check = async () => {
     setUpd({ kind: "checking" });
     try {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const j = await r.json();
+      const j = await api.checkUpdate();
       const tag = String(j.tag_name || "").replace(/^v/, "");
-      const setup = (j.assets || []).find((a: { name: string }) => /setup\.exe$/i.test(a.name))
-        ?.browser_download_url as string | undefined;
+      const setup = j.setup;
       if (!ver) setUpd({ kind: "latest", tag });
       else if (cmpVer(tag, ver) > 0) setUpd({ kind: "found", tag, url: j.html_url, setup });
       else if (cmpVer(tag, ver) < 0) setUpd({ kind: "newer", tag });
       else setUpd({ kind: "latest", tag });
     } catch (e) {
+      setUpd({ kind: "error", msg: String(e) });
+    }
+  };
+
+  const startDownload = async () => {
+    if (!upd.setup) return;
+    const setup = upd.setup;
+    const tag = upd.tag;
+    setUpd({ kind: "downloading", tag, setup, got: 0, total: 0 });
+    const un = await listen<{ transferred: number; total: number }>("update:progress", (e) => {
+      setUpd((s) => ({ ...s, got: e.payload.transferred, total: e.payload.total }));
+    });
+    try {
+      const name = setup.split("/").pop() || "LinuxSSH-setup.exe";
+      const path = await api.downloadUpdate(setup, name);
+      un();
+      setUpd({ kind: "ready", tag, path });
+    } catch (e) {
+      un();
       setUpd({ kind: "error", msg: String(e) });
     }
   };
@@ -179,14 +196,37 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <span>发现新版本 v{upd.tag}</span>
             <div className="set-upd-btns">
               {upd.setup && (
-                <button className="btn-mini primary" onClick={() => openUrl(upd.setup!)}>下载安装包</button>
+                <button className="btn-mini primary" onClick={startDownload}>应用内下载更新</button>
               )}
-              <button className="btn-mini" onClick={() => openUrl(upd.url!)}>Release 页面</button>
             </div>
           </div>
         )}
+        {upd.kind === "downloading" && (
+          <div className="set-upd-msg found">
+            <span>
+              正在下载 v{upd.tag} … {upd.total ? Math.min(99, Math.round(((upd.got ?? 0) / upd.total) * 100)) : 0}%
+            </span>
+            <div className="set-upd-bar">
+              <div style={{ width: `${upd.total ? Math.min(100, ((upd.got ?? 0) / upd.total) * 100) : 0}%` }} />
+            </div>
+          </div>
+        )}
+        {upd.kind === "ready" && (
+          <div className="set-upd-msg found">
+            <span>v{upd.tag} 下载完成</span>
+            <div className="set-upd-btns">
+              <button
+                className="btn-mini primary"
+                onClick={() => api.installUpdate(upd.path!).catch((e) => showToast(String(e)))}
+              >
+                安装更新并重启
+              </button>
+            </div>
+            <span className="set-upd-note">将静默移除旧版并安装新版，完成后自动启动；连接、凭据与界面偏好全部保留。</span>
+          </div>
+        )}
         {upd.kind === "error" && <div className="set-upd-msg err">检查失败：{upd.msg}</div>}
-        <div className="set-hint">更新源为 GitHub Releases；下载新版安装包运行即可覆盖升级，连接与凭据不受影响。</div>
+        <div className="set-hint">更新源为 GitHub Releases；应用内直接下载并静默换装，不跳浏览器，连接与凭据不受影响。</div>
 
         <div className="modal-btns">
           <button className="btn-primary" onClick={onClose}>完成</button>

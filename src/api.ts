@@ -30,6 +30,14 @@ export const disconnect = (sessionId: string) => invoke<void>("disconnect", { se
 export const sftpList = (sessionId: string, path: string) =>
   invoke<ListResult>("sftp_list", { sessionId, path });
 
+export const checkUpdate = () =>
+  invoke<{ tag_name: string; html_url: string; setup?: string }>("check_update");
+
+export const downloadUpdate = (url: string, name: string) =>
+  invoke<string>("download_update", { url, name });
+
+export const installUpdate = (path: string) => invoke<void>("install_update", { path });
+
 export const sftpMkdir = (sessionId: string, path: string) =>
   invoke<void>("sftp_mkdir", { sessionId, path });
 
