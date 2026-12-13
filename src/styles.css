@@ -531,6 +531,9 @@ body.resizing-h .side-resizer { pointer-events: auto; }
   font-size: 12.5px;
 }
 .crumbs::-webkit-scrollbar { height: 0; }
+.path-wrap { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.path-wrap .crumbs { flex: 0 1 auto; min-width: 0; }
+.path-wrap .icon-btn { flex: none; }
 .crumb {
   color: var(--text-2);
   padding: 3px 5px;
@@ -558,7 +561,8 @@ body.resizing-h .side-resizer { pointer-events: auto; }
   font: inherit;
   color: var(--text);
 }
-.files-scroll { flex: 1; overflow-y: auto; }
+.files-body { flex: 1; display: flex; min-height: 0; }
+.files-scroll { flex: 1; overflow-y: auto; min-width: 0; }
 .files-hint { color: var(--text-3); text-align: center; padding: 22px; }
 .files-hint.error { color: var(--red); display: flex; align-items: center; justify-content: center; gap: 10px; }
 .files-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -578,7 +582,7 @@ body.resizing-h .side-resizer { pointer-events: auto; }
 .files-table tbody tr { transition: background 0.12s var(--ease); }
 .files-table tbody tr:hover { background: rgba(0, 0, 0, 0.028); }
 .files-table tbody tr.selected { background: var(--accent-soft); }
-.col-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.col-name { min-width: 0; }
 td.col-name { display: table-cell; }
 td.col-name .file-icon { vertical-align: middle; margin-right: 8px; display: inline-flex; }
 .file-name { user-select: text; }
@@ -592,6 +596,29 @@ td.col-name .file-icon { vertical-align: middle; margin-right: 8px; display: inl
 .col-act .icon-btn { opacity: 0; }
 tr:hover .col-act .icon-btn { opacity: 1; }
 .col-act .icon-btn.danger { opacity: 1; }
+/* ---------- 文件目录树侧栏 ---------- */
+.file-tree {
+  width: 216px; flex: none; overflow-y: auto;
+  border-right: 1px solid var(--line); padding: 8px 6px 14px;
+}
+.ft-row {
+  display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 7px;
+  cursor: pointer; color: var(--text-2); font-size: 12.5px; white-space: nowrap;
+  transition: background 0.12s var(--ease);
+}
+.ft-row:hover { background: rgba(0, 0, 0, 0.04); }
+.ft-row.current { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.ft-chev {
+  flex: none; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-3); background: none; border: none; padding: 0; cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+.ft-chev.open { transform: rotate(90deg); }
+.ft-chev.loading { opacity: 0.45; }
+.ft-ico { flex: none; display: inline-flex; }
+.ft-name { overflow: hidden; text-overflow: ellipsis; }
+.ft-empty { font-size: 11px; color: var(--text-3); padding: 2px 6px 4px 30px; }
+.icon-btn.on { color: var(--accent); background: var(--accent-soft); }
 .drag-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .drop-mask {
   position: absolute;
@@ -1296,6 +1323,7 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 [data-theme="dark"] .files-table td,
 [data-theme="dark"] .proc-table td { border-bottom-color: rgba(255, 255, 255, 0.06); }
 [data-theme="dark"] .files-table tbody tr:hover { background: rgba(255, 255, 255, 0.05); }
+[data-theme="dark"] .ft-row:hover { background: rgba(255, 255, 255, 0.05); }
 [data-theme="dark"] .tb-tab.active { background: #2c2c2e; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--line); }
 [data-theme="dark"] .divider-grip { background: rgba(255, 255, 255, 0.22); }
 [data-theme="dark"] .cfg-import { background: rgba(255, 255, 255, 0.04); }

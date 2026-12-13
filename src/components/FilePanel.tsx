@@ -4,6 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useStore } from "../store";
 import * as api from "../api";
 import { baseName, fmtPerm, fmtSize, fmtTime, joinRemote, parentDir } from "../util";
+import FileTree from "./FileTree";
 import type { FileEntry } from "../types";
 
 const FolderIcon = () => (
@@ -47,6 +48,7 @@ export default function FilePanel() {
   const [mkdirOpen, setMkdirOpen] = useState(false);
   const [mkdirName, setMkdirName] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [treeOpen, setTreeOpen] = useState(() => localStorage.getItem("linuxssh.filetree") !== "0");
   const mkdirRef = useRef<HTMLInputElement>(null);
 
   // 拖拽上传：webview 级事件，拿真实本地路径
@@ -164,9 +166,19 @@ export default function FilePanel() {
   return (
     <div className={`files-card ${dragOver ? "drag-over" : ""}`}>
       <div className="files-toolbar">
-        <button className="icon-btn" title="上一级" onClick={() => goto(parentDir(fs.path))}>
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
+        <button
+          className={`icon-btn ${treeOpen ? "on" : ""}`}
+          title={treeOpen ? "隐藏目录树" : "显示目录树"}
+          onClick={() =>
+            setTreeOpen((v) => {
+              localStorage.setItem("linuxssh.filetree", v ? "0" : "1");
+              return !v;
+            })
+          }
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M6 2.5v11" /></svg>
         </button>
+        <div className="path-wrap">
         <div className="crumbs">
           <span className="crumb" onClick={() => goto("/")}>/</span>
           {crumbs.map((c, i) => (
@@ -180,6 +192,10 @@ export default function FilePanel() {
               {i < crumbs.length - 1 && <span className="crumb-sep">›</span>}
             </span>
           ))}
+        </div>
+        <button className="icon-btn" title="上一级" onClick={() => goto(parentDir(fs.path))}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M13 8H3M7.5 3.5L3 8l4.5 4.5" /></svg>
+        </button>
         </div>
         <div className="files-actions">
           <button className="icon-btn" title="刷新" onClick={() => goto(fs.path)}>
@@ -212,7 +228,9 @@ export default function FilePanel() {
         </div>
       )}
 
-      <div className="files-scroll">
+      <div className="files-body">
+        {treeOpen && <FileTree sid={sid} currentPath={fs.path} onNavigate={goto} />}
+        <div className="files-scroll">
         {fs.loading && <div className="files-hint">加载中…</div>}
         {fs.error && (
           <div className="files-hint error">
@@ -276,6 +294,7 @@ export default function FilePanel() {
             </tbody>
           </table>
         )}
+        </div>
       </div>
 
       {dragOver && <div className="drop-mask">松开鼠标，上传到 {fs.path}</div>}
