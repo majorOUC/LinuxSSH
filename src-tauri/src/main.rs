@@ -258,11 +258,14 @@ async fn check_update() -> Result<Value, String> {
 }
 
 #[tauri::command]
-async fn download_update(app: AppHandle, url: String, name: String) -> Result<String, String> {
+async fn download_update(app: AppHandle, url: String, name: String, dir: Option<String>) -> Result<String, String> {
     use tauri::Emitter;
     use tokio::io::AsyncWriteExt;
-    let dir = std::env::temp_dir().join("LinuxSSH-update");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dir = match dir.filter(|d| !d.trim().is_empty()) {
+        Some(d) => std::path::PathBuf::from(d),
+        None => std::env::temp_dir().join("LinuxSSH-update"),
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| format!("无法创建保存目录：{e}"))?;
     let dest = dir.join(&name);
     let resp = reqwest::Client::new()
         .get(&url)
@@ -291,11 +294,28 @@ async fn download_update(app: AppHandle, url: String, name: String) -> Result<St
 }
 
 #[tauri::command]
-async fn install_update(app: AppHandle, path: String) -> Result<(), String> {
+async fn install_update(app: AppHandle, path: String, dir: Option<String>) -> Result<(), String> {
     // 静默安装：安装器钩子会先卸载旧版（保留 APPDATA 配置），装完自动拉起新版
-    std::process::Command::new(&path)
-        .arg("/S")
-        .spawn()
+    // 安装目录：用户指定优先；否则跟随当前 exe 所在目录，避免静默装回默认路径
+    let target = dir
+        .filter(|d| !d.trim().is_empty())
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|p| p.to_string_lossy().to_string()))
+        })
+        .unwrap_or_default();
+    let mut cmd = std::process::Command::new(&path);
+    cmd.arg("/S");
+    #[cfg(windows)]
+    if !target.is_empty() {
+        // NSIS /D= 必须是最后一个参数且不能带引号（否则引号进路径），故 raw 传参
+        use std::os::windows::process::CommandExt;
+        cmd.raw_arg(format!("/D={target}"));
+    }
+    #[cfg(not(windows))]
+    let _ = &target;
+    cmd.spawn()
         .map_err(|e| format!("启动安装器失败：{e}"))?;
     app.exit(0);
     Ok(())

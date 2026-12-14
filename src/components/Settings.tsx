@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useStore } from "../store";
 import * as api from "../api";
 import { getThemePref, setThemePref, type ThemePref } from "../theme";
@@ -32,6 +33,20 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [delId, setDelId] = useState<string | null>(null);
+  const [updDir, setUpdDir] = useState(() => localStorage.getItem("linuxssh.updDir") || "");
+  const [instDir, setInstDir] = useState(() => localStorage.getItem("linuxssh.instDir") || "");
+
+  const pickDir = async (key: "linuxssh.updDir" | "linuxssh.instDir", set: (v: string) => void) => {
+    const p = await openDialog({ directory: true, multiple: false, title: "选择目录" });
+    if (typeof p === "string" && p) {
+      localStorage.setItem(key, p);
+      set(p);
+    }
+  };
+  const resetDir = (key: "linuxssh.updDir" | "linuxssh.instDir", set: (v: string) => void) => {
+    localStorage.removeItem(key);
+    set("");
+  };
 
   useEffect(() => {
     getVersion().then(setVer).catch(() => setVer(""));
@@ -62,7 +77,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
     });
     try {
       const name = setup.split("/").pop() || "LinuxSSH-setup.exe";
-      const path = await api.downloadUpdate(setup, name);
+      const path = await api.downloadUpdate(setup, name, updDir || undefined);
       un();
       setUpd({ kind: "ready", tag, path });
     } catch (e) {
@@ -217,16 +232,30 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <div className="set-upd-btns">
               <button
                 className="btn-mini primary"
-                onClick={() => api.installUpdate(upd.path!).catch((e) => showToast(String(e)))}
+                onClick={() => api.installUpdate(upd.path!, instDir || undefined).catch((e) => showToast(String(e)))}
               >
                 安装更新并重启
               </button>
             </div>
-            <span className="set-upd-note">将静默移除旧版并安装新版，完成后自动启动；连接、凭据与界面偏好全部保留。</span>
+            <span className="set-upd-note">将静默移除旧版并安装到所选目录（默认跟随当前安装位置），完成后自动启动；连接、凭据与界面偏好全部保留。</span>
           </div>
         )}
         {upd.kind === "error" && <div className="set-upd-msg err">检查失败：{upd.msg}</div>}
-        <div className="set-hint">更新源为 GitHub Releases；应用内直接下载并静默换装，不跳浏览器，连接与凭据不受影响。</div>
+        <div className="set-upd-paths">
+          <div className="set-path-row">
+            <span className="set-path-label">更新包保存目录</span>
+            <span className="set-path-val" title={updDir || "系统临时目录\\LinuxSSH-update"}>{updDir || "默认：系统临时目录\\LinuxSSH-update"}</span>
+            <button className="btn-mini" onClick={() => pickDir("linuxssh.updDir", setUpdDir)}>选择目录</button>
+            {updDir && <button className="btn-mini" onClick={() => resetDir("linuxssh.updDir", setUpdDir)}>重置</button>}
+          </div>
+          <div className="set-path-row">
+            <span className="set-path-label">安装目录</span>
+            <span className="set-path-val" title={instDir || "跟随当前安装位置"}>{instDir || "默认：跟随当前安装位置"}</span>
+            <button className="btn-mini" onClick={() => pickDir("linuxssh.instDir", setInstDir)}>选择目录</button>
+            {instDir && <button className="btn-mini" onClick={() => resetDir("linuxssh.instDir", setInstDir)}>重置</button>}
+          </div>
+        </div>
+        <div className="set-hint">更新源为 GitHub Releases；应用内直接下载并静默换装，不跳浏览器，连接与凭据不受影响。安装包下载后保留在所选目录，不会自动删除。</div>
 
         <div className="modal-btns">
           <button className="btn-primary" onClick={onClose}>完成</button>
