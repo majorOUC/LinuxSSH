@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LinuxSSH — 把 SSH 做成苹果的样子</title>
-<meta name="description" content="LinuxSSH：macOS 设计风格的开源 SSH 客户端（Windows 优先）。上终端下文件、免 agent 实时监控、暗色主题、设置中心。Tauri 2 + Rust + React。">
+<meta name="description" content="LinuxSSH：macOS 设计风格的开源 SSH 客户端（Windows / macOS 双平台）。上终端下文件、免 agent 实时监控、暗色主题、设置中心。Tauri 2 + Rust + React。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%230a84ff'/%3E%3Cstop offset='1' stop-color='%2364d2ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath d='M18 22l10 10-10 10' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M34 42h12' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -163,14 +163,15 @@
 
 <!-- ===== Hero ===== -->
 <header class="hero wrap" id="top">
-  <div class="pill"><i></i><span>v0.4.3 已发布 · 开源免费</span></div>
+  <div class="pill"><i></i><span>v0.4.4 已发布 · 开源免费</span></div>
   <h1>把 SSH 做成<br><em>苹果的样子。</em></h1>
-  <p class="sub">Windows 优先的开源 SSH 客户端：上终端、下文件的经典分屏，免 agent 实时监控，完整暗色主题。Rust 内核，安装包只有 4MB 多。</p>
+  <p class="sub">Windows / macOS 双平台的开源 SSH 客户端：上终端、下文件的经典分屏，免 agent 实时监控，完整暗色主题。Rust 内核，Windows 安装包只有 4MB 多。</p>
   <div class="cta">
-    <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.3/LinuxSSH_0.4.3_x64-setup.exe"><span>下载安装包</span></a>
-    <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.3/linuxssh.exe"><span>绿色单文件版</span></a>
+    <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.4/LinuxSSH_0.4.4_x64-setup.exe"><span>Windows 安装包</span></a>
+    <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.4/LinuxSSH_0.4.4_aarch64.dmg"><span>macOS（M 系列芯片）</span></a>
+    <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.4/linuxssh.exe"><span>绿色单文件版</span></a>
   </div>
-  <div class="btn-note"><span>Windows 10/11 x64 · 覆盖升级不丢连接与凭据</span></div>
+  <div class="btn-note"><span>Windows 10/11 x64 · macOS 11+（M 系列 / Intel）· 覆盖升级不丢连接与凭据</span></div>
   <figure class="shot-hero reveal">
     <img src="assets/main-light.png" alt="LinuxSSH 明亮主界面：侧栏监控、终端与文件管理分屏">
   </figure>
@@ -187,7 +188,7 @@
       <div class="feat reveal">
         <div class="ic ic-blue"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4 6l2.5 2L4 10M8.5 10H12"/></svg></div>
         <h3>终端多标签</h3>
-        <p>顶栏标签条切换会话，同主机一键开新终端；xterm-256color、常亮光标、断线重连，复制粘贴全套键位。</p>
+        <p>顶栏标签条切换会话，同主机一键开新终端；xterm-256color、常亮光标、断线重连，复制粘贴全套键位（macOS 下 Cmd+C / Cmd+V）。</p>
       </div>
       <div class="feat reveal">
         <div class="ic ic-green"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2.5 12.5h11"/></svg></div>
@@ -207,7 +208,7 @@
       <div class="feat reveal">
         <div class="ic ic-red"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></div>
         <h3>凭据安全</h3>
-        <p>密码存 Windows 凭据管理器，不落明文；主机密钥 TOFU 校验，指纹变更拒绝连接。</p>
+        <p>密码存 Windows 凭据管理器 / macOS 钥匙串，不落明文；主机密钥 TOFU 校验，指纹变更拒绝连接。</p>
       </div>
       <div class="feat reveal">
         <div class="ic ic-cyan"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M5 2.5h6l2.5 2.5v8.5H5z"/><path d="M7 6h4M7 8.5h4M7 11h2.5"/></svg></div>
@@ -223,7 +224,7 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2>明亮与黑暗，都体面</h2>
-      <p>主题随 Windows 自动切换，也可在设置里手动锁定</p>
+      <p>主题随系统自动切换，也可在设置里手动锁定</p>
     </div>
     <div class="duo">
       <figure class="frame reveal">
@@ -248,7 +249,15 @@
     </div>
     <div class="tl">
       <div class="tl-item latest reveal">
-        <div class="tl-head"><span class="tl-ver">v0.4.3</span><span class="tl-badge">最新</span><span class="tl-date">2026-12-13</span></div>
+        <div class="tl-head"><span class="tl-ver">v0.4.4</span><span class="tl-badge">最新</span><span class="tl-date">2026-12-14</span></div>
+        <ul>
+          <li><span>macOS 版首发：M 系列 / Intel 双架构 dmg + 绿色版；窗口磨砂、Cmd+C / Cmd+V、密码存钥匙串</span></li>
+          <li><span>OpenSSL 静态链接进 mac 包，不依赖 brew 或本机环境；GitHub Actions 官方 runner 双架构自动构建</span></li>
+          <li><span>修复应用内检查更新报 Failed to fetch：改走 Rust 原生通道（系统代理 / UA / 超时），不受 WebView 网络策略限制</span></li>
+        </ul>
+      </div>
+      <div class="tl-item reveal">
+        <div class="tl-head"><span class="tl-ver">v0.4.3</span><span class="tl-date">2026-12-13</span></div>
         <ul>
           <li><span>目录树分隔线拖拽调宽（150–420px）并记忆</span></li>
           <li><span>应用内更新全流程：Rust 通道检查、应用内下载进度条、静默卸旧装新并自动重启，连接与凭据全保留，不跳浏览器</span></li>
@@ -313,17 +322,19 @@
 <section id="download">
   <div class="wrap">
     <div class="dl-card reveal">
-      <div class="dl-ver"><span>最新稳定版 v0.4.3</span></div>
+      <div class="dl-ver"><span>最新稳定版 v0.4.4</span></div>
       <h2>现在就把服务器管起来</h2>
-      <p class="sub">目录树调宽 · 应用内静默换装更新 · 监控侧栏增强 · 暗色主题，一次发齐</p>
+      <p class="sub">macOS 双架构首发 · 更新检查原生通道 · 目录树调宽 · 应用内静默换装更新</p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.3/LinuxSSH_0.4.3_x64-setup.exe"><span>下载安装包（4.2 MB）</span></a>
-        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.3/linuxssh.exe"><span>绿色版（12 MB）</span></a>
+        <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.4/LinuxSSH_0.4.4_x64-setup.exe"><span>Windows 安装包（4.5 MB）</span></a>
+        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.4/linuxssh.exe"><span>Windows 绿色版（13 MB）</span></a>
+        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.4/LinuxSSH_0.4.4_aarch64.dmg"><span>macOS M 系列（8.9 MB）</span></a>
+        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.4/LinuxSSH_0.4.4_x64.dmg"><span>macOS Intel（8.8 MB）</span></a>
       </div>
       <div class="dl-meta">
-        <span><span>Windows 10/11 x64</span></span>
+        <span><span>Windows 10/11 x64 · macOS 11+</span></span>
         <span><span>WebView2 缺失时自动补装</span></span>
-        <span><span>未签名：SmartScreen 选"仍要运行"</span></span>
+        <span><span>未签名：SmartScreen 仍要运行 / mac 右键打开</span></span>
         <span><span>MIT 许可</span></span>
       </div>
     </div>
@@ -334,7 +345,7 @@
 <section style="padding-top: 8px;">
   <div class="wrap">
     <div class="stack reveal">
-      <span>Tauri 2</span><span>Rust · ssh2</span><span>React 18</span><span>xterm.js</span><span>Zustand</span><span>WebView2</span>
+      <span>Tauri 2</span><span>Rust · ssh2</span><span>React 18</span><span>xterm.js</span><span>Zustand</span><span>WebView2 / WKWebView</span>
     </div>
   </div>
 </section>
@@ -345,7 +356,7 @@
     <span>LinuxSSH · 开源 SSH 客户端</span>
     <a href="https://github.com/majorOUC/LinuxSSH" target="_blank" rel="noopener"><span>仓库</span></a>
     <a href="https://github.com/majorOUC/LinuxSSH/releases" target="_blank" rel="noopener"><span>全部版本</span></a>
-    <a href="https://github.com/majorOUC/LinuxSSH/releases/tag/v0.4.3" target="_blank" rel="noopener"><span>v0.4.3 更新日志</span></a>
+    <a href="https://github.com/majorOUC/LinuxSSH/releases/tag/v0.4.4" target="_blank" rel="noopener"><span>v0.4.4 更新日志</span></a>
     <span class="right">MIT License · 由 majorOUC 维护</span>
   </div>
 </footer>

@@ -1,8 +1,8 @@
 # LinuxSSH
 
-一款 macOS 设计风格的 SSH 远程服务器管理工具（Windows 优先），对标 FinalShell 的核心能力：
+一款 macOS 设计风格的 SSH 远程服务器管理工具（Windows / macOS 双平台），对标 FinalShell 的核心能力：
 **上终端 + 下文件** 的经典分屏布局，配合磨砂侧栏、深色沉浸终端与克制的苹果风视觉。
-当前版本 **v0.4.3**：目录树拖拽调宽、应用内更新静默换装（保留配置）、文件目录树侧栏、监控侧栏增强（连接 IP / 瞬时进程 Top5 / 目录空间）、设置中心、完整暗色主题、环形 CPU 监控。
+当前版本 **v0.4.4**：macOS 双架构首发（M 系列 / Intel）、应用内更新检查走 Rust 原生通道、目录树拖拽调宽、应用内更新静默换装（保留配置）、文件目录树侧栏、监控侧栏增强（连接 IP / 瞬时进程 Top5 / 目录空间）、设置中心、完整暗色主题、环形 CPU 监控。
 
 **产品主页**：<https://majorouc.github.io/LinuxSSH/>（GitHub Pages）
 
@@ -22,21 +22,33 @@
 
 - **外壳**：Tauri 2（Rust）+ WebView2，无边框自绘标题栏，Acrylic/Tabbed 磨砂材质
 - **前端**：React 18 + TypeScript + Vite + Zustand，终端渲染 xterm.js
-- **SSH 核心**：Rust `ssh2`（libssh2，Windows 下走 WinCNG，无需 OpenSSL）
+- **SSH 核心**：Rust `ssh2`（libssh2，Windows 下走 WinCNG；macOS 下 vendored OpenSSL 静态链接，不依赖本机环境）
   - 每连接一个工作线程：PTY 终端流式输出（base64 事件推送）+ SFTP 命令队列
   - 文件传输分块执行，块间隙泵终端输出，保证传输时终端不卡
-- **凭据安全**：密码存 Windows 凭据管理器（`keyring`），主机密钥 TOFU 校验（变更拒连）
+- **凭据安全**：密码存 Windows 凭据管理器 / macOS 钥匙串（`keyring` 分平台后端），主机密钥 TOFU 校验（变更拒连）
 
 ## 安装
 
 从 [Releases](../../releases) 下载：
 
+**Windows（10/11 x64）**
+
 - `LinuxSSH_x.x.x_x64-setup.exe`：安装包（开始菜单快捷方式 + 卸载项）
 - `linuxssh.exe`：绿色单文件版，双击即用
 
-要求 Windows 10/11 x64；WebView2 运行时 Win11 自带、Win10 通常随 Edge 已安装，缺失时安装包会联网补装。
+WebView2 运行时 Win11 自带、Win10 通常随 Edge 已安装，缺失时安装包会联网补装。
 未签名二进制可能触发 SmartScreen 提示（更多信息 → 仍要运行）。
-覆盖升级不影响连接、凭据与界面偏好；也可在应用内「设置 → 更新」检查新版本。
+
+**macOS（11+，Apple Silicon / Intel）**
+
+- `LinuxSSH_x.x.x_aarch64.dmg` / `LinuxSSH_x.x.x_x64.dmg`：安装版，拖入 Applications
+- `LinuxSSH-macOS-arm64.app.zip` / `LinuxSSH-macOS-x64.app.zip`：绿色版，解压即用
+- 芯片不确定：左上角  →「关于本机」，M 开头选 aarch64，Intel 选 x64
+
+未签名包首次打开会被 Gatekeeper 拦截：右键图标 →「打开」→ 再点「打开」；或终端执行 `xattr -cr /Applications/LinuxSSH.app`。
+macOS 专属适配：窗口磨砂 vibrancy、Cmd+C / Cmd+V 复制粘贴、密码存 macOS 钥匙串。
+
+覆盖升级不影响连接、凭据与界面偏好；也可在应用内「设置 → 更新」检查新版本（应用内下载 + 静默换装，不跳浏览器）。
 
 ## 功能（v0.4）
 
@@ -46,7 +58,8 @@
 - **新建连接时自动读取 `~/.ssh/config`**：单条填表 / 一键全部导入（支持 Include、~ 展开）；另有 ssh config 可视化编辑器
 - **顶栏终端多标签**：同主机开新终端、跨主机切换、"+"菜单新建连接；标签标题随改名同步
 - 终端（xterm-256color、常亮光标、断线提示与重连）；复制粘贴全套键位：
-  Ctrl+Shift+C/V、Ctrl+C 有选区复制否则 SIGINT、Ctrl+V / 右键 / Shift+Insert 粘贴、Ctrl+Insert 复制
+  Ctrl+Shift+C/V、Ctrl+C 有选区复制否则 SIGINT、Ctrl+V / 右键 / Shift+Insert 粘贴、Ctrl+Insert 复制；
+  macOS 下 Cmd+C / Cmd+V 生效（Cmd+C 无选区时也复制）
 
 ### 文件与传输
 
@@ -70,14 +83,15 @@
 
 - **外观**：跟随系统 / 明亮 / 黑暗三档，立即生效并本机保存；完整暗色主题覆写全部组件
 - **连接管理**：查看已存连接、行内改名（回车保存/Esc 取消）、二次确认删除（清凭据并断开在线会话）
-- **检查更新**：Rust 通道比对 GitHub Releases（系统代理/UA/超时），三态提示；发现新版应用内直接下载（进度条）+ 静默换装重启（卸旧版、保留连接与凭据），全程不跳浏览器
+- **检查更新**：Rust 原生通道比对 GitHub Releases（系统代理/UA/超时，不受 WebView 网络策略限制），三态提示；发现新版应用内直接下载（进度条）+ 静默换装重启（卸旧版、保留连接与凭据），全程不跳浏览器
 
 ### 视觉
 
 - 暖纸白底 + 语义多色仪表盘、三级字阶、发丝线分隔、指数缓动、reduced-motion 与键盘焦点环
 - 右侧两段布局：终端 / 文件管理，分隔线可拖拽
+- macOS 下窗口磨砂 vibrancy + 10px 圆角，与系统桌面材质融合
 
-规划中：命令片段、端口转发、跳板机（ProxyJump）、⌘K 命令面板、macOS 适配。
+规划中：命令片段、端口转发、跳板机（ProxyJump）、⌘K 命令面板、多会话广播输入。
 
 ## 开发
 
@@ -87,11 +101,14 @@ npm run tauri dev    # 开发模式（需要 Rust MSVC 工具链 + VS Build Tool
 npm run tauri build  # 打包 NSIS 安装包
 ```
 
-Linux 交叉编译 Windows 包（本仓库 Release 产物的构建方式）：
+Linux 交叉编译 Windows 包（本仓库 Windows Release 产物的构建方式）：
 
 ```bash
 npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc
 ```
+
+macOS 包由 GitHub Actions 官方 macOS runner 构建（`.github/workflows/macos.yml`，双架构 dmg + app，
+推 tag 或手动触发）；Linux 交叉编译 macOS 不可靠，故不走交叉。
 
 ## 目录结构
 
@@ -112,10 +129,10 @@ src-tauri/
 
 ## 数据存储
 
-- 主机列表：`%APPDATA%\LinuxSSH\hosts.json`
-- 主机密钥指纹：`%APPDATA%\LinuxSSH\known_hosts.json`
-- 密码：Windows 凭据管理器（服务名 `LinuxSSH`）
-- 界面偏好（主题/侧栏宽度）与 WebView2 缓存：`%LOCALAPPDATA%\com.linuxssh.app\`
+- 主机列表：`%APPDATA%\LinuxSSH\hosts.json`（macOS：`~/Library/Application Support/LinuxSSH/hosts.json`）
+- 主机密钥指纹：同目录 `known_hosts.json`
+- 密码：Windows 凭据管理器 / macOS 钥匙串（服务名 `LinuxSSH`）
+- 界面偏好（主题/侧栏宽度）与 WebView 缓存：`%LOCALAPPDATA%\com.linuxssh.app\`（macOS：`~/Library/WebKit/com.linuxssh.app/`）
 
 ## 许可
 
