@@ -79,7 +79,8 @@ function TerminalView({ session, active }: { session: SessionInfo; active: boole
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
       const key = e.key.toLowerCase();
-      const ctrl = e.ctrlKey && !e.altKey;
+      const isMac = /Macintosh|Mac OS X/.test(navigator.userAgent);
+      const ctrl = (e.ctrlKey || (isMac && e.metaKey)) && !e.altKey;
       // preventDefault 阻断浏览器原生 paste/copy 事件，避免与 term.paste 叠加造成双份粘贴
       const handle = (fn: () => void) => {
         e.preventDefault();
@@ -89,6 +90,7 @@ function TerminalView({ session, active }: { session: SessionInfo; active: boole
       if (ctrl && e.shiftKey && key === "c") return handle(() => copySelection(term));
       if (ctrl && e.shiftKey && key === "v") return handle(() => pasteClipboard(term));
       if (ctrl && !e.shiftKey && key === "c") {
+        if (isMac && e.metaKey) return handle(() => copySelection(term));
         if (term.hasSelection()) return handle(() => copySelection(term));
         return true;
       }
