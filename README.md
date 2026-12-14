@@ -2,7 +2,7 @@
 
 一款 macOS 设计风格的 SSH 远程服务器管理工具（Windows / macOS 双平台），对标 FinalShell 的核心能力：
 **上终端 + 下文件** 的经典分屏布局，配合磨砂侧栏、深色沉浸终端与克制的苹果风视觉。
-当前版本 **v0.4.4**：macOS 双架构首发（M 系列 / Intel）、应用内更新检查走 Rust 原生通道、目录树拖拽调宽、应用内更新静默换装（保留配置）、文件目录树侧栏、监控侧栏增强（连接 IP / 瞬时进程 Top5 / 目录空间）、设置中心、完整暗色主题、环形 CPU 监控。
+当前版本 **v0.4.5**：更新包保存目录与安装目录可选（静默更新跟随所选目录）、macOS 双架构（M 系列 / Intel）、应用内更新检查走 Rust 原生通道、目录树拖拽调宽、应用内更新静默换装（保留配置）、文件目录树侧栏、监控侧栏增强（连接 IP / 瞬时进程 Top5 / 目录空间）、设置中心、完整暗色主题、环形 CPU 监控。
 
 **产品主页**：<https://majorouc.github.io/LinuxSSH/>（GitHub Pages）
 
@@ -49,6 +49,7 @@ WebView2 运行时 Win11 自带、Win10 通常随 Edge 已安装，缺失时安�
 macOS 专属适配：窗口磨砂 vibrancy、Cmd+C / Cmd+V 复制粘贴、密码存 macOS 钥匙串。
 
 覆盖升级不影响连接、凭据与界面偏好；也可在应用内「设置 → 更新」检查新版本（应用内下载 + 静默换装，不跳浏览器）。
+更新包保存目录与安装目录均可在设置中指定：安装包下载后保留在所选目录、不自动删除；静默更新默认跟随当前安装位置，也可装进新目录（旧版从原位置卸载）。
 
 ## 功能（v0.4）
 
@@ -84,6 +85,7 @@ macOS 专属适配：窗口磨砂 vibrancy、Cmd+C / Cmd+V 复制粘贴、密码
 - **外观**：跟随系统 / 明亮 / 黑暗三档，立即生效并本机保存；完整暗色主题覆写全部组件
 - **连接管理**：查看已存连接、行内改名（回车保存/Esc 取消）、二次确认删除（清凭据并断开在线会话）
 - **检查更新**：Rust 原生通道比对 GitHub Releases（系统代理/UA/超时，不受 WebView 网络策略限制），三态提示；发现新版应用内直接下载（进度条）+ 静默换装重启（卸旧版、保留连接与凭据），全程不跳浏览器
+- **更新目录可选**：更新包保存目录与安装目录各自选择并记忆；静默更新经 NSIS `/D=` 装到所选目录（默认跟随当前安装位置）；安装包保留不自动清理
 
 ### 视觉
 
@@ -132,7 +134,7 @@ src-tauri/
 - 主机列表：`%APPDATA%\LinuxSSH\hosts.json`（macOS：`~/Library/Application Support/LinuxSSH/hosts.json`）
 - 主机密钥指纹：同目录 `known_hosts.json`
 - 密码：Windows 凭据管理器 / macOS 钥匙串（服务名 `LinuxSSH`）
-- 界面偏好（主题/侧栏宽度）与 WebView 缓存：`%LOCALAPPDATA%\com.linuxssh.app\`（macOS：`~/Library/WebKit/com.linuxssh.app/`）
+- 界面偏好（主题/侧栏宽度/更新包保存目录/安装目录）与 WebView 缓存：`%LOCALAPPDATA%\com.linuxssh.app\`（macOS：`~/Library/WebKit/com.linuxssh.app/`）
 
 ## 许可
 
