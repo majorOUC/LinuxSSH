@@ -13,9 +13,10 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
-      - name: Resolve and download arm64 dmg from Release
+      - name: Download arm64 dmg from Release
         run: |
-          URL=$(curl -s "https://api.github.com/repos/majorOUC/LinuxSSH/releases/tags/${{ inputs.tag }}" | python3 -c "import sys,json;print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('aarch64.dmg')][0])")
+          VER="${{ inputs.tag }}"; VER="${VER#v}"
+          URL="https://github.com/majorOUC/LinuxSSH/releases/download/${{ inputs.tag }}/LinuxSSH_${VER}_aarch64.dmg"
           echo "asset: $URL"
           curl -fL -o /tmp/linuxssh.dmg "$URL"
       - name: Mount dmg, copy app, strip quarantine
