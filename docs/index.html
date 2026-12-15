@@ -163,13 +163,13 @@
 
 <!-- ===== Hero ===== -->
 <header class="hero wrap" id="top">
-  <div class="pill"><i></i><span>v0.4.5 已发布 · 开源免费</span></div>
+  <div class="pill"><i></i><span>v0.4.6 已发布 · 开源免费</span></div>
   <h1>把 SSH 做成<br><em>苹果的样子。</em></h1>
   <p class="sub">Windows / macOS 双平台的开源 SSH 客户端：上终端、下文件的经典分屏，免 agent 实时监控，完整暗色主题。Rust 内核，Windows 安装包只有 4MB 多。</p>
   <div class="cta">
-    <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.5/LinuxSSH_0.4.5_x64-setup.exe"><span>Windows 安装包</span></a>
-    <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.5/LinuxSSH_0.4.5_aarch64.dmg"><span>macOS（M 系列芯片）</span></a>
-    <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.5/linuxssh.exe"><span>绿色单文件版</span></a>
+    <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.6/LinuxSSH_0.4.6_x64-setup.exe"><span>Windows 安装包</span></a>
+    <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.6/LinuxSSH_0.4.6_aarch64.dmg"><span>macOS（M 系列芯片）</span></a>
+    <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.6/linuxssh.exe"><span>绿色单文件版</span></a>
   </div>
   <div class="btn-note"><span>Windows 10/11 x64 · macOS 11+（M 系列 / Intel）· 覆盖升级不丢连接与凭据</span></div>
   <figure class="shot-hero reveal">
@@ -193,7 +193,7 @@
       <div class="feat reveal">
         <div class="ic ic-green"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2.5 12.5h11"/></svg></div>
         <h3>文件与传输</h3>
-        <p>SFTP 浏览 / 拖拽上传 / 文件夹递归下载；左侧目录树侧栏快速跳转、拖拽调宽；实时速度、任务取消、进度留痕，传输时终端不卡。</p>
+        <p>SFTP 浏览 / 拖拽上传 / 文件夹递归上传与下载；左侧目录树侧栏快速跳转、拖拽调宽；实时速度、任务取消、进度留痕，传输时终端不卡。</p>
       </div>
       <div class="feat reveal">
         <div class="ic ic-amber"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8" strokeWidth="2.4"/></svg></div>
@@ -249,7 +249,14 @@
     </div>
     <div class="tl">
       <div class="tl-item latest reveal">
-        <div class="tl-head"><span class="tl-ver">v0.4.5</span><span class="tl-badge">最新</span><span class="tl-date">2026-12-14</span></div>
+        <div class="tl-head"><span class="tl-ver">v0.4.6</span><span class="tl-badge">最新</span><span class="tl-date">2026-12-15</span></div>
+        <ul>
+          <li><span>文件夹递归上传：扫本地树汇总总大小、远程逐层建目录、聚合一条任务进度；跳符号链接、可取消、传输时终端不卡</span></li>
+          <li><span>工具栏新增「上传文件夹」按钮；拖拽文件夹进面板直接递归上传；修复目录被当文件读导致上传卡 0% 失败</span></li>
+        </ul>
+      </div>
+      <div class="tl-item reveal">
+        <div class="tl-head"><span class="tl-ver">v0.4.5</span><span class="tl-date">2026-12-14</span></div>
         <ul>
           <li><span>更新包保存目录可选：安装包下载到你指定的文件夹并保留，不自动删除；选择本机记忆、可重置</span></li>
           <li><span>安装目录可选：静默更新装到所选目录，默认跟随当前安装位置；换目录时旧版从原位置卸载、快捷方式同步指向</span></li>
@@ -329,14 +336,14 @@
 <section id="download">
   <div class="wrap">
     <div class="dl-card reveal">
-      <div class="dl-ver"><span>最新稳定版 v0.4.5</span></div>
+      <div class="dl-ver"><span>最新稳定版 v0.4.6</span></div>
       <h2>现在就把服务器管起来</h2>
-      <p class="sub">更新包与安装目录可选 · macOS 双架构 · 更新检查原生通道 · 应用内静默换装更新</p>
+      <p class="sub">文件夹递归上传 · 更新包与安装目录可选 · macOS 双架构 · 应用内静默换装更新</p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.5/LinuxSSH_0.4.5_x64-setup.exe"><span>Windows 安装包（4.5 MB）</span></a>
-        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.5/linuxssh.exe"><span>Windows 绿色版（13 MB）</span></a>
-        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.5/LinuxSSH_0.4.5_aarch64.dmg"><span>macOS M 系列（8.9 MB）</span></a>
-        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.5/LinuxSSH_0.4.5_x64.dmg"><span>macOS Intel（8.8 MB）</span></a>
+        <a class="btn btn-primary" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.6/LinuxSSH_0.4.6_x64-setup.exe"><span>Windows 安装包（4.5 MB）</span></a>
+        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.6/linuxssh.exe"><span>Windows 绿色版（13 MB）</span></a>
+        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.6/LinuxSSH_0.4.6_aarch64.dmg"><span>macOS M 系列（8.9 MB）</span></a>
+        <a class="btn btn-ghost" href="https://github.com/majorOUC/LinuxSSH/releases/download/v0.4.6/LinuxSSH_0.4.6_x64.dmg"><span>macOS Intel（8.8 MB）</span></a>
       </div>
       <div class="dl-meta">
         <span><span>Windows 10/11 x64 · macOS 11+</span></span>
@@ -363,7 +370,7 @@
     <span>LinuxSSH · 开源 SSH 客户端</span>
     <a href="https://github.com/majorOUC/LinuxSSH" target="_blank" rel="noopener"><span>仓库</span></a>
     <a href="https://github.com/majorOUC/LinuxSSH/releases" target="_blank" rel="noopener"><span>全部版本</span></a>
-    <a href="https://github.com/majorOUC/LinuxSSH/releases/tag/v0.4.5" target="_blank" rel="noopener"><span>v0.4.5 更新日志</span></a>
+    <a href="https://github.com/majorOUC/LinuxSSH/releases/tag/v0.4.6" target="_blank" rel="noopener"><span>v0.4.6 更新日志</span></a>
     <span class="right">MIT License · 由 majorOUC 维护</span>
   </div>
 </footer>
