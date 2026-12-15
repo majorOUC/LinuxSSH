@@ -376,10 +376,18 @@ fn worker(
                         emit_progress(&app, &task_id, &name, "upload", 0, 0, true, Some("传输已取消".into()));
                         continue;
                     }
-                    let res = run_transfer(
-                        &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog, &mut buf,
-                        &task_id, &name, "upload", &local, &remote, 0, 0, &mut cancelled,
-                    );
+                    let is_dir = std::fs::metadata(&local).map(|m| m.is_dir()).unwrap_or(false);
+                    let res = if is_dir {
+                        run_dir_upload(
+                            &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog,
+                            &mut buf, &task_id, &name, &local, &remote, &mut cancelled,
+                        )
+                    } else {
+                        run_transfer(
+                            &app, &sid, &session, &mut sftp, &mut channel, &rx, &mut backlog, &mut buf,
+                            &task_id, &name, "upload", &local, &remote, 0, 0, &mut cancelled,
+                        )
+                    };
                     cancelled.remove(&task_id);
                     match res {
                         Ok((t, total)) => {
@@ -767,6 +775,107 @@ fn run_dir_download(
             let (t, _) = run_transfer(
                 app, sid, session, sftp_slot, channel, rx, backlog, buf,
                 task_id, name, "download", rpath, &lstr, done_bytes, grand, cancelled,
+            )?;
+            done_bytes += t;
+        }
+        Ok((done_bytes, grand))
+    })();
+    session.set_blocking(false);
+    result
+}
+
+/// 文件夹递归上传：先扫描本地树汇总总大小，远程逐层建目录，再逐文件传输，聚合为一条任务进度。
+/// 跳过符号链接防循环；层级上限 64；任一文件失败则整个任务报错（已上传部分保留）。
+#[allow(clippy::too_many_arguments)]
+fn run_dir_upload(
+    app: &AppHandle,
+    sid: &str,
+    session: &Session,
+    sftp_slot: &mut Option<Sftp>,
+    channel: &mut Channel,
+    rx: &Receiver<Cmd>,
+    backlog: &mut VecDeque<Cmd>,
+    buf: &mut [u8],
+    task_id: &str,
+    name: &str,
+    local_root: &str,
+    remote_root: &str,
+    cancelled: &mut HashSet<String>,
+) -> Result<(u64, u64), String> {
+    fn scan(
+        base: &std::path::Path,
+        rel: &str,
+        depth: u32,
+        files: &mut Vec<(String, String, u64)>,
+        dirs: &mut Vec<String>,
+    ) -> Result<(), String> {
+        if depth > 64 {
+            return Err("目录层级超过 64 层，已中止上传".into());
+        }
+        let rd = std::fs::read_dir(base)
+            .map_err(|e| format!("读取目录 {} 失败: {e}", base.display()))?;
+        for ent in rd {
+            let ent = ent.map_err(|e| e.to_string())?;
+            let fname = ent.file_name().to_string_lossy().to_string();
+            let ft = ent.file_type().map_err(|e| e.to_string())?;
+            // 跳过符号链接，避免环路与重复上传
+            if ft.is_symlink() {
+                continue;
+            }
+            let rrel = if rel.is_empty() {
+                fname.clone()
+            } else {
+                format!("{rel}/{fname}")
+            };
+            let p = ent.path();
+            if ft.is_dir() {
+                dirs.push(rrel.clone());
+                scan(&p, &rrel, depth + 1, files, dirs)?;
+            } else {
+                let size = ent.metadata().map(|m| m.len()).unwrap_or(0);
+                files.push((p.to_string_lossy().to_string(), rrel, size));
+            }
+        }
+        Ok(())
+    }
+
+    session.set_blocking(true);
+    let result = (|| -> Result<(u64, u64), String> {
+        let (files, dirs, grand) = {
+            let mut files: Vec<(String, String, u64)> = Vec::new();
+            let mut dirs: Vec<String> = vec![String::new()];
+            scan(std::path::Path::new(local_root), "", 0, &mut files, &mut dirs)?;
+            let grand: u64 = files.iter().map(|f| f.2).sum();
+            (files, dirs, grand)
+        };
+        {
+            let s = ensure_sftp(session, sftp_slot)?;
+            for d in &dirs {
+                let rpath = if d.is_empty() {
+                    remote_root.to_string()
+                } else {
+                    join_remote(remote_root, d)
+                };
+                let p = Path::new(&rpath);
+                if let Ok(st) = s.stat(p) {
+                    if st.is_dir() {
+                        continue;
+                    }
+                }
+                s.mkdir(p, 0o755)
+                    .map_err(|e| format!("创建远程目录 {rpath} 失败: {e}"))?;
+            }
+        }
+        emit_progress(app, task_id, name, "upload", 0, grand, false, None);
+        let mut done_bytes: u64 = 0;
+        for (lpath, rel, _) in &files {
+            if cancelled.contains(task_id) {
+                return Err("传输已取消".into());
+            }
+            let rpath = join_remote(remote_root, rel);
+            let (t, _) = run_transfer(
+                app, sid, session, sftp_slot, channel, rx, backlog, buf,
+                task_id, name, "upload", lpath, &rpath, done_bytes, grand, cancelled,
             )?;
             done_bytes += t;
         }

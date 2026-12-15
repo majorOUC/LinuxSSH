@@ -139,6 +139,12 @@ export default function FilePanel() {
     }
   };
 
+  const onUploadDir = async () => {
+    const picked = await openDialog({ directory: true, title: "选择要上传的文件夹" });
+    if (typeof picked !== "string" || !picked) return;
+    api.sftpUpload(sid, picked, joinRemote(fs.path, baseName(picked))).catch((e) => showToast(String(e)));
+  };
+
   const onDownload = async (f: FileEntry) => {
     if (f.is_dir) {
       const dir = await openDialog({ directory: true, title: `选择「${f.name}」文件夹的保存位置` });
@@ -232,6 +238,10 @@ export default function FilePanel() {
           <button className="btn-mini primary" title="上传文件" onClick={onUpload}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M8 12V3M4 6.5L8 2.5l4 4M2.5 13.5h11" /></svg>
             上传
+          </button>
+          <button className="btn-mini" title="递归上传整个文件夹" onClick={onUploadDir}>
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M1.5 4.5c0-.6.4-1 1-1h3.2l1.3 1.5h6c.6 0 1 .4 1 1v6c0 .6-.4 1-1 1h-10.5c-.6 0-1-.4-1-1zM8 10V6M6 7.5L8 5.5l2 2" /></svg>
+            上传文件夹
           </button>
         </div>
       </div>
